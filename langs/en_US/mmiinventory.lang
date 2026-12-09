@@ -1,0 +1,53 @@
+# Copyright (C) 2026 Mathieu Moulin <mathieu@iprospective.fr>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+#
+# Generic
+#
+ModuleMMIInventoryName = MMI Inventory (batches and best-before dates)
+ModuleMMIInventoryDesc = Physical inventory per batch with best-before date: stock snapshot, count import, control and dated regularisation
+MMIInventoryDescription = Physical inventory per product, warehouse and batch, best-before date included. Inventories are stored in the core inventory tables, completed by the module tables.
+
+#
+# Setup
+#
+MMIInventorySetup = MMI Inventory setup
+MMIInventorySetupPage = Setup of the batch and best-before date inventory module
+MMIInventoryAbout = About MMI Inventory
+MMIInventoryAboutPage = Batch and best-before date inventory module (iProspective)
+MMIInventoryTabInventory = Inventory
+MMIInventoryTabRegul = Regularisation
+
+MMIINVENTORY_SEC_DEFAULTS = Default values for a new inventory
+MMIINVENTORY_UNCOUNTED_DEFAULT = Uncounted batches of the snapshot
+MMIINVENTORY_UNCOUNTED_DEFAULTTooltip = "Set to zero": a snapshot batch nobody counted is removed from stock at regularisation. "Ignored": a product nobody counted keeps its stock; an uncounted batch of a counted product is still set to zero (split difference between batches).
+MMIInventoryUncountedZero = Set to zero
+MMIInventoryUncountedIgnore = Ignored
+MMIINVENTORY_INCLUDE_ZERO_DEFAULT = Include products without stock
+MMIINVENTORY_INCLUDE_ZERO_DEFAULTTooltip = Adds one snapshot line per product without batch and without stock in the warehouse. Batch products without stock get no line: their batches are added when counted.
+MMIINVENTORY_BLIND_DEFAULT = Blind count
+MMIINVENTORY_BLIND_DEFAULTTooltip = The expected quantity is hidden from counters (count screen).
+MMIINVENTORY_SEC_REGUL = Regularisation
+MMIINVENTORY_REGUL_BATCH_SIZE = Lines per regularisation batch
+MMIINVENTORY_REGUL_BATCH_SIZETooltip = Default: 50. Each batch is committed on its own: an error does not cancel previous batches, and lines in error can be retried.
+
+#
+# Permissions
+#
+Permission43782801 = Read inventories
+Permission43782802 = Count (entries and count import)
+Permission43782803 = Control (conflicts, recounts, switch to control)
+Permission43782804 = Regularise (create stock movements)
+Permission43782805 = Administer (creation, cancellation, setup)

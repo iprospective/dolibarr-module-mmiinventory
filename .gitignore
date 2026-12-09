@@ -1,0 +1,14 @@
+# Fichiers d'éditeur et système
+*~
+*.swp
+*.bak
+.DS_Store
+.idea/
+.vscode/
+# Dépendances et artefacts de test locaux
+/vendor/
+/node_modules/
+/test/output/
+# Les CSV de comptage réels ne se versionnent pas (données client)
+*.csv
+!/test/fixtures/*.csv

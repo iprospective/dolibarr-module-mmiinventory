@@ -1,0 +1,53 @@
+# Copyright (C) 2026 Mathieu Moulin <mathieu@iprospective.fr>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+#
+# Généralités
+#
+ModuleMMIInventoryName = MMI Inventaire (lots et DDM)
+ModuleMMIInventoryDesc = Inventaire physique par lot avec DDM : photo du stock, import des comptages, contrôle et régularisation datée
+MMIInventoryDescription = Inventaire physique par produit, entrepôt et lot, DDM comprise. Les inventaires sont rangés dans les tables d'inventaire du cœur, complétées par les tables du module.
+
+#
+# Configuration
+#
+MMIInventorySetup = Configuration MMI Inventaire
+MMIInventorySetupPage = Paramétrage du module d'inventaire par lot et DDM
+MMIInventoryAbout = À propos de MMI Inventaire
+MMIInventoryAboutPage = Module d'inventaire par lot et DDM (iProspective)
+MMIInventoryTabInventory = Inventaire
+MMIInventoryTabRegul = Régularisation
+
+MMIINVENTORY_SEC_DEFAULTS = Valeurs proposées à la création d'un inventaire
+MMIINVENTORY_UNCOUNTED_DEFAULT = Lots du théorique non comptés
+MMIINVENTORY_UNCOUNTED_DEFAULTTooltip = « Mis à zéro » : un lot de la photo que personne n'a compté est sorti du stock à la régularisation. « Ignorés » : un produit que personne n'a compté garde son stock ; un lot non compté d'un produit compté est quand même mis à zéro (écart de répartition entre lots).
+MMIInventoryUncountedZero = Mis à zéro
+MMIInventoryUncountedIgnore = Ignorés
+MMIINVENTORY_INCLUDE_ZERO_DEFAULT = Inclure les produits à stock nul
+MMIINVENTORY_INCLUDE_ZERO_DEFAULTTooltip = Ajoute à la photo une ligne par produit sans lots et sans stock dans l'entrepôt. Les produits à lots sans stock n'ont pas de ligne : leurs lots s'ajoutent au comptage.
+MMIINVENTORY_BLIND_DEFAULT = Comptage aveugle
+MMIINVENTORY_BLIND_DEFAULTTooltip = Le théorique n'est pas montré aux compteurs (écran de comptage).
+MMIINVENTORY_SEC_REGUL = Régularisation
+MMIINVENTORY_REGUL_BATCH_SIZE = Lignes par paquet de régularisation
+MMIINVENTORY_REGUL_BATCH_SIZETooltip = Défaut : 50. Chaque paquet est enregistré à part : une erreur n'annule pas les paquets précédents, et les lignes en erreur se reprennent.
+
+#
+# Droits
+#
+Permission43782801 = Lire les inventaires
+Permission43782802 = Compter (saisies et import des comptages)
+Permission43782803 = Contrôler (conflits, recomptages, passage en contrôle)
+Permission43782804 = Régulariser (création des mouvements de stock)
+Permission43782805 = Administrer (création, annulation, paramètres)
