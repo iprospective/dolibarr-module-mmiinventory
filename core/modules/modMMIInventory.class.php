@@ -60,7 +60,7 @@ class modMMIInventory extends DolibarrModules
 		$this->editor_name = 'MMI Mathieu Moulin iProspective';
 		$this->editor_url = 'https://iprospective.fr';
 
-		$this->version = '0.1.0';
+		$this->version = 'development';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'inventory';
 
