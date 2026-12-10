@@ -60,7 +60,7 @@ class modMMIInventory extends DolibarrModules
 		$this->editor_name = 'MMI Mathieu Moulin iProspective';
 		$this->editor_url = 'https://iprospective.fr';
 
-		$this->version = '0.1.0';
+		$this->version = 'development';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'inventory';
 
@@ -76,7 +76,9 @@ class modMMIInventory extends DolibarrModules
 			'theme' => 0,
 			'css' => array(),
 			'js' => array(),
-			'hooks' => array(),
+			// Garde sur les écrans d'inventaire du cœur : un inventaire mmiinventory n'y est ni
+			// validé, ni enregistré, ni supprimé (chapitre 53 § 1).
+			'hooks' => array('inventorycard'),
 			'moduleforexternal' => 0,
 		);
 
@@ -138,8 +140,39 @@ class modMMIInventory extends DolibarrModules
 		$this->rights[$r][4] = 'admin';
 		$r++;
 
+		// Menu Produits > Stock, distinct de l'inventaire du cœur (« Inventaires ») et du module ATM.
 		$this->menu = array();
 		$r = 0;
+		$this->menu[$r++] = array(
+			'fk_menu' => 'fk_mainmenu=products,fk_leftmenu=stock',
+			'type' => 'left',
+			'titre' => 'MMIInventoryMenu',
+			'prefix' => img_picto('', 'inventory', 'class="paddingright pictofixedwidth"'),
+			'mainmenu' => 'products',
+			// Jamais le leftmenu du parent (stock), sinon les entrées suivantes s'y rattachent (RM3411).
+			'leftmenu' => 'mmiinventory',
+			'url' => '/mmiinventory/list.php',
+			'langs' => 'mmiinventory@mmiinventory',
+			'position' => 1100 + $r,
+			'enabled' => 'isModEnabled("mmiinventory")',
+			'perms' => '$user->hasRight("mmiinventory", "read")',
+			'target' => '',
+			'user' => 0,
+		);
+		$this->menu[$r++] = array(
+			'fk_menu' => 'fk_mainmenu=products,fk_leftmenu=mmiinventory',
+			'type' => 'left',
+			'titre' => 'MMIInventoryMenuNew',
+			'mainmenu' => 'products',
+			'leftmenu' => 'mmiinventory_new',
+			'url' => '/mmiinventory/card.php?action=create',
+			'langs' => 'mmiinventory@mmiinventory',
+			'position' => 1100 + $r,
+			'enabled' => 'isModEnabled("mmiinventory")',
+			'perms' => '$user->hasRight("mmiinventory", "admin")',
+			'target' => '',
+			'user' => 0,
+		);
 	}
 
 	/**

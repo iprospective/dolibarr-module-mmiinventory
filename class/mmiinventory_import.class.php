@@ -1,0 +1,514 @@
+<?php
+/* Copyright (C) 2026 Mathieu Moulin <mathieu@iprospective.fr>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * \file    mmiinventory/class/mmiinventory_import.class.php
+ * \ingroup mmiinventory
+ * \brief   Import CSV des comptages (F008, D065, chapitre 53 § 4 et § 5.4).
+ *
+ * Deux temps, toujours : analyse (passage à blanc, aucune écriture) puis application. Les deux
+ * passent par la même analyse : ce que montre le passage à blanc est exactement ce qui est
+ * appliqué. Chaque ligne du fichier finit « appliquée », « créée » ou « rejetée », avec son motif.
+ */
+
+require_once DOL_DOCUMENT_ROOT.'/core/lib/date.lib.php';
+require_once __DIR__.'/mmiinventory.class.php';
+
+/**
+ * Import CSV des comptages.
+ */
+class MMIInventoryImport
+{
+	const APPLIED = 'appliquee';
+	const CREATED = 'creee';
+	const REJECTED = 'rejetee';
+
+	/** @var MMIInventory */
+	public $inv;
+	/** @var DoliDB */
+	public $db;
+	public $error = '';
+	/** @var array Colonnes reconnues : champ => index */
+	public $map = array();
+	/** @var string[] Intitulés lus */
+	public $headers = array();
+
+	/** @var array Caches */
+	protected $productCache = array();
+	protected $warehouseOk = array();
+
+	/**
+	 * @param MMIInventory $inv Inventaire chargé
+	 */
+	public function __construct($inv)
+	{
+		$this->inv = $inv;
+		$this->db = $inv->db;
+	}
+
+	/**
+	 * Lit le contenu d'un CSV : encodage (UTF-8 ou Windows-1252), séparateur deviné, en-tête.
+	 *
+	 * @param  string     $content Contenu brut
+	 * @return array|int           Lignes : array('num' => n° de ligne du fichier, 'cols' => array) ; -1 si erreur
+	 */
+	public function parseCsv($content)
+	{
+		$content = (string) $content;
+		if (substr($content, 0, 3) === "\xEF\xBB\xBF") {
+			$content = substr($content, 3);
+		}
+		if (!preg_match('//u', $content)) {
+			$content = mb_convert_encoding($content, 'UTF-8', 'Windows-1252');
+		}
+		$content = str_replace(array("\r\n", "\r"), "\n", $content);
+		$lines = explode("\n", $content);
+		$first = '';
+		foreach ($lines as $l) {
+			if (trim($l) !== '') {
+				$first = $l;
+				break;
+			}
+		}
+		if ($first === '') {
+			$this->error = 'Fichier vide';
+			return -1;
+		}
+		$sep = MMIInventoryRules::detectSeparator($first);
+		$rows = array();
+		$headerDone = false;
+		foreach ($lines as $i => $l) {
+			if (trim($l) === '') {
+				continue;
+			}
+			$cols = str_getcsv($l, $sep, '"');
+			if (!$headerDone) {
+				$this->headers = $cols;
+				$this->map = MMIInventoryRules::mapHeaders($cols);
+				$headerDone = true;
+				continue;
+			}
+			$rows[] = array('num' => $i + 1, 'cols' => $cols);
+		}
+		$missing = array();
+		if (!isset($this->map['ref']) && !isset($this->map['barcode']) && !isset($this->map['product'])) {
+			$missing[] = 'référence produit ou code-barres';
+		}
+		if (!isset($this->map['qty'])) {
+			$missing[] = 'quantité';
+		}
+		if (!isset($this->map['batch'])) {
+			$missing[] = 'lot';
+		}
+		if (count($missing)) {
+			$this->error = 'Colonnes absentes : '.implode(', ', $missing).' (en-tête lu : '.implode(' | ', $this->headers).')';
+			return -1;
+		}
+		return $rows;
+	}
+
+	/**
+	 * Valeur d'un champ d'une ligne.
+	 *
+	 * @param  array  $cols  Colonnes
+	 * @param  string $field Champ
+	 * @return string
+	 */
+	protected function val($cols, $field)
+	{
+		if (!isset($this->map[$field])) {
+			return '';
+		}
+		$idx = $this->map[$field];
+		return isset($cols[$idx]) ? trim((string) $cols[$idx]) : '';
+	}
+
+	/**
+	 * Retrouve un produit par référence, sinon par code-barres.
+	 *
+	 * @param  string      $ref     Référence (ou valeur de la colonne « produit »)
+	 * @param  string      $barcode Code-barres
+	 * @return object|null          rowid, ref, tobatch, fk_product_type, is_kit
+	 */
+	protected function findProduct($ref, $barcode)
+	{
+		$key = $ref.'|'.$barcode;
+		if (array_key_exists($key, $this->productCache)) {
+			return $this->productCache[$key];
+		}
+		$p = $this->db->prefix();
+		$found = null;
+		$tries = array();
+		if ($ref !== '') {
+			$tries[] = "p.ref = '".$this->db->escape($ref)."'";
+		}
+		if ($barcode !== '') {
+			$tries[] = "p.barcode = '".$this->db->escape($barcode)."'";
+		}
+		if ($ref !== '' && $barcode === '') {
+			$tries[] = "p.barcode = '".$this->db->escape($ref)."'";
+		}
+		foreach ($tries as $where) {
+			$sql = "SELECT p.rowid, p.ref, p.tobatch, p.fk_product_type,";
+			$sql .= " (SELECT COUNT(*) FROM ".$p."product_association as pa WHERE pa.fk_product_pere = p.rowid) as nb_children";
+			$sql .= " FROM ".$p."product as p WHERE ".$where." AND p.entity IN (".getEntity('product').")";
+			$res = $this->db->query($sql);
+			if ($res && $this->db->num_rows($res) == 1) {
+				$found = $this->db->fetch_object($res);
+				break;
+			}
+			if ($res && $this->db->num_rows($res) > 1) {
+				$found = (object) array('ambiguous' => 1);
+				break;
+			}
+		}
+		$this->productCache[$key] = $found;
+		return $found;
+	}
+
+	/**
+	 * L'entrepôt saisi est-il celui de l'inventaire ? (id, référence ou libellé)
+	 *
+	 * @param  string $value Valeur saisie
+	 * @return bool
+	 */
+	protected function warehouseMatches($value)
+	{
+		if (isset($this->warehouseOk[$value])) {
+			return $this->warehouseOk[$value];
+		}
+		$ok = false;
+		if (ctype_digit($value) && (int) $value === (int) $this->inv->fk_warehouse) {
+			$ok = true;
+		} else {
+			$res = $this->db->query("SELECT ref, lieu FROM ".$this->db->prefix()."entrepot WHERE rowid = ".((int) $this->inv->fk_warehouse));
+			$o = $res ? $this->db->fetch_object($res) : null;
+			if ($o) {
+				$v = MMIInventoryRules::normalizeBatch($value);
+				$ok = ($v === MMIInventoryRules::normalizeBatch($o->ref) || ($o->lieu !== null && $v === MMIInventoryRules::normalizeBatch($o->lieu)));
+			}
+		}
+		$this->warehouseOk[$value] = $ok;
+		return $ok;
+	}
+
+	/**
+	 * Analyse (passage à blanc) : décide du sort de chaque ligne, sans rien écrire.
+	 *
+	 * Règles (chapitre 53 § 4) :
+	 *   - lot normalisé, alerte si un lot proche existe pour le produit ;
+	 *   - lot connu absent de la liste (stock 0 ou hors photo) : ligne ajoutée, origine import,
+	 *     théorique = stock du lot à l'instant de référence ;
+	 *   - lot connu avec une DDM différente : conflit DDM (jamais de correction silencieuse) ;
+	 *   - lot inconnu : DDM obligatoire, sinon rejet ;
+	 *   - lot connu sous un autre produit (et pas sous celui-ci) : rejet, sauf confirmation explicite ;
+	 *   - produit géré par lots sans lot : rejet ;
+	 *   - les saisies s'additionnent (plusieurs lignes du même lot = plusieurs saisies).
+	 *
+	 * @param  array    $rows       Lignes (parseCsv)
+	 * @param  int|null $defaultTs  Date-heure de comptage par défaut (sinon : maintenant)
+	 * @return array                Une entrée par ligne : num, status, reason, warnings[], et le plan
+	 */
+	public function analyse($rows, $defaultTs = null)
+	{
+		$inv = $this->inv;
+		$out = array();
+		$planned = array();	// clé de ligne => array('ddm' => DDM portée par la ligne à créer)
+		$now = dol_now();
+		foreach ($rows as $row) {
+			$cols = $row['cols'];
+			$e = array('num' => $row['num'], 'status' => self::REJECTED, 'reason' => '', 'warnings' => array(),
+				'ref' => $this->val($cols, 'ref') !== '' ? $this->val($cols, 'ref') : ($this->val($cols, 'product') !== '' ? $this->val($cols, 'product') : $this->val($cols, 'barcode')),
+				'batch_input' => $this->val($cols, 'batch'), 'qty' => null, 'ddm' => '', 'count_ts' => null,
+				'fk_product' => 0, 'batch' => null, 'lineid' => 0, 'create' => null);
+
+			$q = MMIInventoryRules::parseQty($this->val($cols, 'qty'));
+			if ($q['error'] !== '') {
+				$e['reason'] = ucfirst($q['error']);
+				$out[] = $e;
+				continue;
+			}
+			$e['qty'] = $q['qty'];
+
+			$ref = $this->val($cols, 'ref') !== '' ? $this->val($cols, 'ref') : $this->val($cols, 'product');
+			$prod = $this->findProduct($ref, $this->val($cols, 'barcode'));
+			if (!$prod) {
+				$e['reason'] = 'Produit introuvable (référence ou code-barres « '.$e['ref'].' »)';
+				$out[] = $e;
+				continue;
+			}
+			if (!empty($prod->ambiguous)) {
+				$e['reason'] = 'Plusieurs produits pour « '.$e['ref'].' »';
+				$out[] = $e;
+				continue;
+			}
+			$e['fk_product'] = (int) $prod->rowid;
+			$e['ref'] = $prod->ref;
+			if ((int) $prod->fk_product_type !== 0 && !getDolGlobalString('STOCK_SUPPORTS_SERVICES')) {
+				$e['reason'] = 'Service : non inventorié';
+				$out[] = $e;
+				continue;
+			}
+			if (getDolGlobalInt('PRODUIT_SOUSPRODUITS') && $prod->nb_children > 0) {
+				$e['reason'] = 'Kit : compter ses composants, pas le kit';
+				$out[] = $e;
+				continue;
+			}
+
+			$wh = $this->val($cols, 'warehouse');
+			if ($wh !== '' && !$this->warehouseMatches($wh)) {
+				$e['reason'] = 'Entrepôt « '.$wh.' » hors de l\'inventaire';
+				$out[] = $e;
+				continue;
+			}
+
+			$d = MMIInventoryRules::parseDdm($this->val($cols, 'ddm'));
+			if ($d['error'] !== '') {
+				$e['reason'] = $d['error'];
+				$out[] = $e;
+				continue;
+			}
+			$e['ddm'] = $d['date'];
+
+			$dt = MMIInventoryRules::parseDateTime($this->val($cols, 'date'));
+			if ($dt['error'] !== '') {
+				$e['reason'] = ucfirst($dt['error']);
+				$out[] = $e;
+				continue;
+			}
+			if ($dt['datetime'] !== '') {
+				$e['count_ts'] = dol_stringtotime($dt['datetime'], 0);
+			} else {
+				$e['count_ts'] = $defaultTs ? $defaultTs : $now;
+			}
+			if ($inv->date_ref && $e['count_ts'] < $inv->date_ref) {
+				$e['reason'] = 'Date de comptage antérieure à l\'instant de référence de l\'inventaire';
+				$out[] = $e;
+				continue;
+			}
+
+			$batch = MMIInventoryRules::normalizeBatch($e['batch_input']);
+			if (!empty($prod->tobatch)) {
+				if ($batch === '') {
+					$e['reason'] = 'Produit géré par lots compté sans lot';
+					$out[] = $e;
+					continue;
+				}
+			} else {
+				if ($batch !== '') {
+					$e['reason'] = 'Produit non géré par lots : lot « '.$e['batch_input'].' » refusé';
+					$out[] = $e;
+					continue;
+				}
+				$batch = null;
+			}
+
+			$key = MMIInventoryRules::lineKey($e['fk_product'], $batch);
+			$lineid = $inv->findLine($e['fk_product'], $batch);
+			if ($lineid > 0) {
+				$line = $inv->getLine($lineid);
+				if ($line->state === MMIInventory::LINE_DONE) {
+					$e['reason'] = 'Ligne déjà régularisée';
+					$out[] = $e;
+					continue;
+				}
+				$e['lineid'] = $lineid;
+				$e['batch'] = $line->batch;
+				$e['status'] = self::APPLIED;
+				if ($batch !== null) {
+					$ref_ddm = !empty($line->ddm_fiche) ? $line->ddm_fiche : (isset($planned[$key]) ? $planned[$key]['ddm'] : (string) $line->ddm_counted);
+					if ($e['ddm'] !== '' && $ref_ddm !== '' && $e['ddm'] !== $ref_ddm) {
+						$e['warnings'][] = 'Conflit DDM : '.$inv->formatDdm($e['ddm']).' ≠ '.$inv->formatDdm($ref_ddm).' (à trancher au contrôle)';
+					}
+					if ($e['ddm'] === '' && empty($line->ddm_fiche) && empty($line->ddm_counted)) {
+						$e['warnings'][] = 'DDM non renseignée : la ligne sera en conflit jusqu\'à saisie de la DDM';
+					}
+				}
+				$out[] = $e;
+				continue;
+			}
+			if (isset($planned[$key])) {
+				// Déjà créée plus haut dans ce fichier : nouvelle saisie sur la même ligne.
+				$e['status'] = self::APPLIED;
+				$e['batch'] = $planned[$key]['batch'];
+				$e['planned'] = $key;
+				if ($e['ddm'] !== '' && $planned[$key]['ddm'] !== '' && $e['ddm'] !== $planned[$key]['ddm']) {
+					$e['warnings'][] = 'Conflit DDM : '.$inv->formatDdm($e['ddm']).' ≠ '.$inv->formatDdm($planned[$key]['ddm']).' (à trancher au contrôle)';
+				}
+				$out[] = $e;
+				continue;
+			}
+
+			// Ligne absente de l'inventaire.
+			if ($batch === null) {
+				$e['create'] = array('batch' => null, 'fk_lot' => null, 'ddm_photo' => '', 'theo' => $inv->lotQtyAt($e['fk_product'], null, $inv->date_ref));
+				$e['status'] = self::CREATED;
+				$e['reason'] = 'Produit absent de la liste : ligne ajoutée';
+				$planned[$key] = array('ddm' => '', 'batch' => null);
+				$out[] = $e;
+				continue;
+			}
+			$lot = $inv->findLot($e['fk_product'], $batch);
+			if ($lot) {
+				// Cas le plus fréquent : lot connu, absent de la liste (stock 0 ou non listé), retrouvé
+				// en rayon. Ajouté sur le bon produit, avec le numéro exact de la fiche : jamais de doublon.
+				$e['batch'] = $lot->batch;
+				$e['create'] = array('batch' => $lot->batch, 'fk_lot' => (int) $lot->rowid, 'ddm_photo' => (string) $lot->ddm,
+					'theo' => $inv->lotQtyAt($e['fk_product'], $lot->batch, $inv->date_ref));
+				$e['status'] = self::CREATED;
+				$e['reason'] = 'Lot connu absent de la liste : ligne ajoutée (théorique '.price2num($e['create']['theo'], 'MS').')';
+				if ($e['ddm'] !== '' && !empty($lot->ddm) && $e['ddm'] !== $lot->ddm) {
+					$e['warnings'][] = 'Conflit DDM : '.$inv->formatDdm($e['ddm']).' ≠ fiche lot '.$inv->formatDdm($lot->ddm).' (à trancher au contrôle)';
+				}
+				if ($e['ddm'] === '' && empty($lot->ddm)) {
+					$e['warnings'][] = 'DDM non renseignée : la ligne sera en conflit jusqu\'à saisie de la DDM';
+				}
+				$planned[$key] = array('ddm' => (string) $lot->ddm, 'batch' => $lot->batch);
+				$out[] = $e;
+				continue;
+			}
+			$others = $inv->lotOtherProducts($e['fk_product'], $batch);
+			if (count($others) && !MMIInventoryRules::isTruthy($this->val($cols, 'confirm'))) {
+				$refs = array();
+				foreach ($others as $o) {
+					$refs[] = $o->ref;
+				}
+				$e['reason'] = 'Lot « '.$batch.' » connu sous un autre produit ('.implode(', ', $refs).') : vérifier l\'étiquette ; colonne confirme_autre_produit = 1 pour le créer quand même';
+				$out[] = $e;
+				continue;
+			}
+			if ($e['ddm'] === '') {
+				$e['reason'] = 'Lot inconnu « '.$batch.' » : DDM obligatoire (JJ/MM/AAAA ou MM/AAAA)';
+				$out[] = $e;
+				continue;
+			}
+			// Lots proches : fiches lot du produit, et lots inconnus déjà créés plus haut dans ce fichier.
+			$known = $inv->productLots($e['fk_product']);
+			foreach ($planned as $pk => $pv) {
+				if (strpos($pk, $e['fk_product'].'|') === 0 && $pv['batch'] !== null) {
+					$known[] = $pv['batch'];
+				}
+			}
+			$similar = MMIInventoryRules::similarBatches($batch, $known);
+			if (count($similar)) {
+				$e['warnings'][] = 'Lot proche existant pour ce produit : '.implode(', ', $similar).' — vérifier qu\'il ne s\'agit pas du même lot';
+			}
+			if (count($others)) {
+				$e['warnings'][] = 'Lot connu aussi sous un autre produit : création confirmée';
+			}
+			$e['batch'] = $batch;
+			$e['create'] = array('batch' => $batch, 'fk_lot' => null, 'ddm_photo' => '', 'theo' => 0.0,
+				'warning' => count($similar) ? 'Lot proche : '.implode(', ', $similar) : (count($others) ? 'Lot aussi connu sous un autre produit (confirmé)' : ''));
+			$e['status'] = self::CREATED;
+			$e['reason'] = 'Lot inconnu : ligne ajoutée, fiche lot créée à la régularisation avec la DDM '.$inv->formatDdm($e['ddm']);
+			$planned[$key] = array('ddm' => $e['ddm'], 'batch' => $batch);
+			$out[] = $e;
+		}
+		return $out;
+	}
+
+	/**
+	 * Résumé d'une analyse.
+	 *
+	 * @param  array $entries Analyse
+	 * @return array          applied, created, rejected, warnings, total
+	 */
+	public static function summary($entries)
+	{
+		$s = array('total' => count($entries), 'applied' => 0, 'created' => 0, 'rejected' => 0, 'warnings' => 0);
+		foreach ($entries as $e) {
+			if ($e['status'] === self::APPLIED) {
+				$s['applied']++;
+			} elseif ($e['status'] === self::CREATED) {
+				$s['created']++;
+			} else {
+				$s['rejected']++;
+			}
+			if (count($e['warnings'])) {
+				$s['warnings']++;
+			}
+		}
+		return $s;
+	}
+
+	/**
+	 * Applique une analyse : lignes créées, saisies ajoutées, lignes recalculées. Tout ou rien.
+	 * Les lignes rejetées ne sont pas appliquées (elles restent au compte rendu).
+	 *
+	 * @param  User   $user      Compteur
+	 * @param  array  $entries   Analyse (analyse())
+	 * @param  string $importRef Référence de l'import (nom du fichier)
+	 * @return int               Nombre de saisies enregistrées, <0 si erreur
+	 */
+	public function apply($user, $entries, $importRef)
+	{
+		$inv = $this->inv;
+		if ($inv->state !== MMIInventory::STATE_COUNTING) {
+			$this->error = 'L\'inventaire n\'est pas en comptage : import refusé';
+			return -1;
+		}
+		$this->db->begin();
+		$created = array();
+		$touched = array();
+		$n = 0;
+		foreach ($entries as $e) {
+			if ($e['status'] === self::REJECTED) {
+				continue;
+			}
+			$lineid = $e['lineid'];
+			$key = MMIInventoryRules::lineKey($e['fk_product'], $e['batch']);
+			if (!$lineid && isset($created[$key])) {
+				$lineid = $created[$key];
+			}
+			if (!$lineid && $e['create']) {
+				$c = $e['create'];
+				$lineid = $inv->addLine($user, $e['fk_product'], $c['batch'], MMIInventory::ORIGIN_IMPORT, $c['theo'], $c['fk_lot'], $c['ddm_photo']);
+				if ($lineid <= 0) {
+					$this->error = 'Ligne '.$e['num'].' : '.$inv->error;
+					$this->db->rollback();
+					return -1;
+				}
+				if (!empty($c['warning'])) {
+					$this->db->query("UPDATE ".$this->db->prefix()."mmiinventory_line SET warning = '".$this->db->escape(dol_trunc($c['warning'], 250, 'right', 'UTF-8', 1))."' WHERE fk_inventorydet = ".((int) $lineid));
+				}
+				$created[$key] = $lineid;
+			}
+			if (!$lineid) {
+				$this->error = 'Ligne '.$e['num'].' : ligne d\'inventaire introuvable';
+				$this->db->rollback();
+				return -1;
+			}
+			$r = $inv->addCount($user, $lineid, $e['qty'], $e['ddm'], $e['count_ts'], 'import', $importRef.':'.$e['num'], false);
+			if ($r <= 0) {
+				$this->error = 'Ligne '.$e['num'].' : '.$inv->error;
+				$this->db->rollback();
+				return -1;
+			}
+			$touched[$lineid] = 1;
+			$n++;
+		}
+		foreach (array_keys($touched) as $lineid) {
+			if ($inv->refreshLine($lineid) < 0) {
+				$this->error = $inv->error;
+				$this->db->rollback();
+				return -1;
+			}
+		}
+		$this->db->commit();
+		return $n;
+	}
+}
