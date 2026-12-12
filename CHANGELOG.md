@@ -11,6 +11,8 @@ Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
   saisies ; théorique masqué en comptage aveugle. Plusieurs compteurs : les saisies s'additionnent.
 - Classe `MMIInventoryCounting` (mêmes règles que l'import, appliquées à une saisie), point d'entrée
   `ajax/counting.php` (droit « compter » et jeton exigés pour écrire).
+- Répétition technique rejouable au volume réel : `test/rehearsal/volume_rehearsal.php` (photo, import simulé
+  avec les cas RM3997, conflits, régularisation par paquets, contrôles de fin, chronométrés ; transaction annulée).
 
 ## Non publié — branche `4112-mmiinventory-v1-lot1` (2026-12)
 - Version déclarée `development` (module en cours de développement, posé dans le fork 19.0-mmi pour essai).
