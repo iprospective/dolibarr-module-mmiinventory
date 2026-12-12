@@ -151,3 +151,20 @@ MMIInventoryTotalBefore = Avant (théorique à l'instant de référence)
 MMIInventoryTotalAfter = Après (compté)
 MMIInventoryNegativeLots = Lots à théorique négatif, ramenés à la quantité comptée :
 MMIInventoryExportCsv = Export CSV valorisé
+
+#
+# Écran de comptage (lot 2)
+#
+MMIInventoryTabCount = Comptage
+MMIInventoryCountButton = Compter
+MMIInventoryCountClosed = Inventaire « %s » : la saisie n'est possible que pendant le comptage (consultation seule).
+MMIInventoryCountNoRight = Consultation seule : le droit « compter » est nécessaire pour saisir.
+MMIInventoryCountSearch = Référence, libellé ou code-barres (scan)
+MMIInventoryCountSearchHelp = Un scan ou une référence exacte ouvre directement le produit.
+MMIInventoryCountNoResult = Aucun produit trouvé
+MMIInventoryCountNewBatch = Nouveau lot (absent de la liste et inconnu du produit)
+MMIInventoryDdmRule = DDM : JJ/MM/AAAA, ou MM/AAAA (= dernier jour du mois) ; obligatoire pour un nouveau lot
+MMIInventoryCountNoBatch = sans lot
+MMIInventoryCountHistory = Saisies
+MMIInventoryCountCancel = annuler
+MMIInventoryCountCancelAsk = Annuler cette saisie ? Elle reste tracée.

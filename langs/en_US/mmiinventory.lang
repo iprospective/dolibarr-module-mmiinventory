@@ -151,3 +151,20 @@ MMIInventoryTotalBefore = Before (expected at reference time)
 MMIInventoryTotalAfter = After (counted)
 MMIInventoryNegativeLots = Batches with negative expected quantity, brought back to the counted quantity:
 MMIInventoryExportCsv = Valued CSV export
+
+#
+# Counting screen (lot 2)
+#
+MMIInventoryTabCount = Counting
+MMIInventoryCountButton = Count
+MMIInventoryCountClosed = Inventory "%s": entries are only possible while counting (read only).
+MMIInventoryCountNoRight = Read only: the "count" permission is required to enter counts.
+MMIInventoryCountSearch = Reference, label or barcode (scan)
+MMIInventoryCountSearchHelp = A scan or an exact reference opens the product directly.
+MMIInventoryCountNoResult = No product found
+MMIInventoryCountNewBatch = New batch (not listed and unknown for this product)
+MMIInventoryDdmRule = Best-before: DD/MM/YYYY, or MM/YYYY (= last day of the month); required for a new batch
+MMIInventoryCountNoBatch = no batch
+MMIInventoryCountHistory = Entries
+MMIInventoryCountCancel = cancel
+MMIInventoryCountCancelAsk = Cancel this entry? It stays logged.

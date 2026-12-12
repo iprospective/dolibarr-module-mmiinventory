@@ -2,6 +2,16 @@
 
 Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
 
+## Non publié — branche `4112-ecran-comptage` (2026-12) — lot 2
+- Écran de comptage (onglet « Comptage », chapitre 53 § 5.2) : recherche par référence, libellé ou
+  code-barres (un scan ou une référence exacte ouvre le produit), lots du produit **y compris à stock 0
+  et hors liste**, triés par DDM ; saisie ligne par ligne en ajax, identifiée par l'identifiant de ligne ;
+  DDM de la fiche pré-remplie (confirmée d'un geste) ; nouveau lot avec DDM obligatoire (MM/AAAA accepté) ;
+  confirmation demandée pour un lot d'un autre produit ou un lot proche ; historique et annulation des
+  saisies ; théorique masqué en comptage aveugle. Plusieurs compteurs : les saisies s'additionnent.
+- Classe `MMIInventoryCounting` (mêmes règles que l'import, appliquées à une saisie), point d'entrée
+  `ajax/counting.php` (droit « compter » et jeton exigés pour écrire).
+
 ## Non publié — branche `4112-mmiinventory-v1-lot1` (2026-12)
 - Version déclarée `development` (module en cours de développement, posé dans le fork 19.0-mmi pour essai).
 - Tables complémentaires `llx_mmiinventory_inventory`, `_line`, `_count` ; inventaires dans les tables du

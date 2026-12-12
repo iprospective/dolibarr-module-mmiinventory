@@ -183,6 +183,9 @@ $tok = '&token='.newToken();
 if ($inv->state === MMIInventory::STATE_DRAFT && $user->hasRight('mmiinventory', 'admin')) {
 	print dolGetButtonAction('', $langs->trans('MMIInventoryStart'), 'default', $_SERVER['PHP_SELF'].'?id='.$inv->id.'&action=start'.$tok);
 }
+if ($inv->state === MMIInventory::STATE_COUNTING && $user->hasRight('mmiinventory', 'count')) {
+	print dolGetButtonAction('', $langs->trans('MMIInventoryCountButton'), 'default', dol_buildpath('/mmiinventory/count.php', 1).'?id='.$inv->id);
+}
 if ($inv->state === MMIInventory::STATE_COUNTING && $user->hasRight('mmiinventory', 'control')) {
 	print dolGetButtonAction('', $langs->trans('MMIInventoryToControl'), 'default', $_SERVER['PHP_SELF'].'?id='.$inv->id.'&action=tocontrol'.$tok);
 }
