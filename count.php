@@ -45,9 +45,9 @@ llxHeader('', $langs->trans('MMIInventoryTabCount'));
 mmiinventory_banner($inv, 'count');
 
 if ($inv->state !== MMIInventory::STATE_COUNTING) {
-	print '<div class="warning">'.$langs->trans('MMIInventoryCountClosed', MMIInventory::stateLabel($inv->state)).'</div>';
+	print '<div class="warning" id="mmiinv-readonly">'.$langs->trans('MMIInventoryCountClosed', MMIInventory::stateLabel($inv->state)).'</div>';
 } elseif (!$user->hasRight('mmiinventory', 'count')) {
-	print '<div class="warning">'.$langs->trans('MMIInventoryCountNoRight').'</div>';
+	print '<div class="warning" id="mmiinv-readonly">'.$langs->trans('MMIInventoryCountNoRight').'</div>';
 }
 
 $cfg = array(

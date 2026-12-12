@@ -1,6 +1,7 @@
 <?php
 /**
- * RM4112 — écrans du lot 1 rendus de bout en bout (liste, fiche, import, contrôle, rapport).
+ * RM4112 — écrans des lots 1 et 2 rendus de bout en bout (liste, fiche, comptage et ses appels ajax,
+ * import, contrôle, rapport).
  *
  * Chaque écran est exécuté dans un processus à part, en CLI, avec un administrateur et les droits du
  * module injectés, sur des données de test créées dans une transaction jamais validée : à la fin du
@@ -32,6 +33,14 @@ $scenarios = array(
 	'report' => array('report.php', 'regularise', 'GET', array('id' => '@id'), 'Stock du lot'),
 	'report_export' => array('report.php', 'regularise', 'GET', array('id' => '@id', 'action' => 'export'), 'valeur_ecart'),
 	'setup' => array('admin/setup.php', '', 'GET', array(), 'MMIINVENTORY_BLIND_DEFAULT'),
+	// Lot 2 : écran de comptage et appels ajax
+	'count' => array('count.php', 'comptage', 'GET', array('id' => '@id'), 'id="mmiinv-q"'),
+	'count_readonly' => array('count.php', 'controle', 'GET', array('id' => '@id'), 'id="mmiinv-readonly"'),
+	'ajax_search' => array('ajax/counting.php', 'comptage', 'GET', array('id' => '@id', 'action' => 'search', 'q' => '@ref'), '"exact":1'),
+	'ajax_product' => array('ajax/counting.php', 'comptage', 'GET', array('id' => '@id', 'action' => 'product', 'fk_product' => '@pid'), '"batch":"S1"'),
+	'ajax_save' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 's2', 'qty' => '3', 'token' => 'tok'), '"status":"ok"'),
+	'ajax_save_badtoken' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 'S2', 'qty' => '3', 'token' => 'faux'), 'Jeton de s'),
+	'ajax_newlot_noddm' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 'NEUF9', 'qty' => '1', 'token' => 'tok'), 'DDM obligatoire'),
 );
 
 if (empty($argv[1])) {
@@ -153,6 +162,10 @@ if ($s[1] !== '') {
 			$params[$k] = $invid;
 		} elseif ($v === '@conflict') {
 			$params[$k] = $conflict;
+		} elseif ($v === '@pid') {
+			$params[$k] = $pid;
+		} elseif ($v === '@ref') {
+			$params[$k] = $p->ref;
 		}
 	}
 }
