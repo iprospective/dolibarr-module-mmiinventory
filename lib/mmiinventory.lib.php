@@ -36,6 +36,10 @@ function mmiinventory_prepare_head($inv)
 	$head[$h][1] = $langs->trans('MMIInventoryTabCard');
 	$head[$h][2] = 'card';
 	$h++;
+	$head[$h][0] = dol_buildpath('/mmiinventory/count.php', 1).'?id='.$inv->id;
+	$head[$h][1] = $langs->trans('MMIInventoryTabCount');
+	$head[$h][2] = 'count';
+	$h++;
 	if ($user->hasRight('mmiinventory', 'count')) {
 		$head[$h][0] = dol_buildpath('/mmiinventory/import.php', 1).'?id='.$inv->id;
 		$head[$h][1] = $langs->trans('MMIInventoryTabImport');
