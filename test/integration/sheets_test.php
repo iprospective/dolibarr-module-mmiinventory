@@ -187,7 +187,7 @@ $rows1[] = array('ref' => $refA, 'lot' => 'NEW1', 'ddm' => '05/2027', 'qte' => '
 $rows1[] = array('ref' => $refA, 'lot' => 'NEW2', 'ddm' => '', 'qte' => '1');		// nouveau lot sans DDM
 $r = import($inv, writeCsv($head, $rows1));
 check('import F01 : feuille reconnue', $r['imp']->sheetNum == 1 && $r['error'] === '', $r['error']);
-check('… S2 laissé vide : non compté, ni rejeté ni saisi', $r['sum']['skipped'] == 1 && $inv->getLine($line['S2'])->qty_counted === null);
+check('… S2 (et SANSDDM) laissés vides : non comptés, ni rejetés ni saisis', $r['sum']['skipped'] == 2 && $inv->getLine($line['S2'])->qty_counted === null);
 check('… nouveau lot sans DDM rejeté avec son motif', $r['sum']['rejected'] == 1);
 $c = q1("SELECT COUNT(*) as n FROM ".MAIN_DB_PREFIX."mmiinventory_count WHERE fk_inventory = ".$invid." AND cancelled = 0 AND import_ref LIKE '".$db->escape($s1->code).":%'");
 check('… 3 saisies rattachées à la feuille F01 (S1, Z0, NEW1 ajouté en bas)', $c && $c->n == 3, $c ? $c->n : '');
