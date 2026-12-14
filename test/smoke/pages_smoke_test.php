@@ -35,7 +35,7 @@ $scenarios = array(
 	'setup' => array('admin/setup.php', '', 'GET', array(), 'MMIINVENTORY_BLIND_DEFAULT'),
 	// Lot 2 : écran de comptage et appels ajax
 	'count' => array('count.php', 'comptage', 'GET', array('id' => '@id'), 'id="mmiinv-q"'),
-	'count_readonly' => array('count.php', 'controle', 'GET', array('id' => '@id'), 'id="mmiinv-readonly"'),
+	'count_readonly' => array('count.php', 'regularise', 'GET', array('id' => '@id'), 'id="mmiinv-readonly"'),
 	'ajax_search' => array('ajax/counting.php', 'comptage', 'GET', array('id' => '@id', 'action' => 'search', 'q' => '@ref'), '"exact":1'),
 	'ajax_product' => array('ajax/counting.php', 'comptage', 'GET', array('id' => '@id', 'action' => 'product', 'fk_product' => '@pid'), '"batch":"S1"'),
 	'ajax_save' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 's2', 'qty' => '3', 'token' => 'tok'), '"status":"ok"'),
