@@ -218,10 +218,15 @@ class MMIInventorySheet
 				'batch' => (string) $l->batch, 'ddm' => $l->batch ? $inv->formatDdm($ddm) : '', 'ddm_sort' => $ddm,
 				'theo' => (float) $l->qty_theo, 'qty' => $own ? $mine[(int) $l->id]['qty'] : null);
 		}
-		// Lots connus hors liste des produits à lots du périmètre (cas le plus fréquent de l'inventaire).
+		// Lots connus hors liste des produits à lots du périmètre (cas le plus fréquent de l'inventaire),
+		// limités à ceux qui peuvent encore être en rayon : DDM pas dépassée de plus que le délai de
+		// sortie automatique de mmiproductdluo (MMIPRODUCTDLUO_PERIME_ALLONGE, 90 jours). Sans cette
+		// borne, tout l'historique des lots du produit arrive sur la feuille (×5 sur un entrepôt réel).
 		if (!empty($sheet->with_known_lots) && count($products)) {
 			$ids = array_map('intval', array_keys($products));
-			$res = $this->db->query("SELECT fk_product, batch, DATE(sellby) as ddm FROM ".$p."product_lot WHERE fk_product IN (".implode(',', $ids).") AND entity IN (".getEntity('productlot').")");
+			$ref = $inv->date_ref ? $inv->date_ref : dol_now();
+			$since = $ref - getDolGlobalInt('MMIPRODUCTDLUO_PERIME_ALLONGE', 90) * 86400;
+			$res = $this->db->query("SELECT fk_product, batch, DATE(sellby) as ddm FROM ".$p."product_lot WHERE fk_product IN (".implode(',', $ids).") AND entity IN (".getEntity('productlot').") AND sellby IS NOT NULL AND sellby >= '".$this->db->idate($since)."'");
 			while ($res && ($o = $this->db->fetch_object($res))) {
 				$l = $products[(int) $o->fk_product];
 				if (empty($l->tobatch) || isset($listed[MMIInventoryRules::lineKey($o->fk_product, $o->batch)])) {
@@ -256,6 +261,7 @@ class MMIInventorySheet
 			$head[] = 'stock_attendu';
 		}
 		$head[] = 'qte';
+		$head[] = 'a_verifier';
 		$fh = fopen('php://temp', 'r+');
 		fwrite($fh, "\xEF\xBB\xBF");
 		fputcsv($fh, $head, ';');
@@ -265,6 +271,8 @@ class MMIInventorySheet
 				$row[] = $r['line'] === '' ? '' : str_replace('.', ',', (string) round($r['theo'], 3));
 			}
 			$row[] = $r['qty'] === null ? '' : str_replace('.', ',', (string) round($r['qty'], 3));
+			// Lot sans DDM connue : le compteur doit la relever, sinon la ligne restera en conflit.
+			$row[] = ($r['batch'] !== '' && $r['ddm'] === '') ? 'DDM à relever sur l\'étiquette' : '';
 			fputcsv($fh, $row, ';');
 		}
 		rewind($fh);

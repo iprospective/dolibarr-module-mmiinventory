@@ -286,7 +286,10 @@ if ($n <= 0) {
 $conf_lines = $inv->getLines(array('state' => array(MMIInventory::LINE_CONFLICT)));
 $nc = 0;
 foreach ($conf_lines as $l) {
-	if ($inv->resolveConflict($user, $l->id, !empty($l->ddm_fiche) ? 'fiche' : 'compte') > 0) {
+	// DDM relevée par le contrôleur quand ni la fiche ni le comptage n'en donnent (lot sans DDM).
+	$res = !empty($l->ddm_fiche) ? $inv->resolveConflict($user, $l->id, 'fiche')
+		: $inv->resolveConflict($user, $l->id, 'compte', !empty($l->ddm_counted) ? '' : '2027-12-31');
+	if ($res > 0) {
 		$nc++;
 	}
 }
@@ -308,7 +311,7 @@ do {
 	$batches++;
 	$done += $r['done'];
 	$errors += $r['errors'];
-} while (empty($r['finished']) && $batches < 1000);
+} while (empty($r['finished']) && $r['processed'] > 0 && $batches < 1000);
 lap('5. régularisation ('.$batches.' paquets, '.$done.' lignes, '.count($errors).' erreurs)');
 foreach (array_slice($errors, 0, 10, true) as $lid => $m) {
 	echo '       erreur ligne '.$lid.' : '.$m."\n";

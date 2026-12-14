@@ -134,6 +134,9 @@ mvt($PA, $whid, 4, 'S2', '2027-06-30');
 mvt($PA, $whid, 2, 'Z0', '2027-01-31');
 mvt($PA, $whid, -2, 'Z0', '');		// lot connu à stock 0 : hors photo
 mvt($PB, $whid, 5, 'B1', '2027-05-31');
+mvt($PA, $whid, 1, 'VIEUX', date('Y-m-d', dol_now() - 400 * 86400));
+mvt($PA, $whid, -1, 'VIEUX', '');	// lot connu, DDM dépassée depuis plus d'un an, stock 0
+mvt($PA, $whid, 2, 'SANSDDM', '');	// lot en stock sans DDM
 $inv = new MMIInventory($db);
 $invid = $inv->create($user, 'Feuilles RM4112', $whid, array('uncounted_mode' => 'zero'));
 $inv->start($user);
@@ -152,7 +155,14 @@ $s1 = $sh->fetch($n1);
 $s2 = $sh->fetch($n2);
 check('feuilles numérotées F01, F02 avec le code de l\'inventaire', $n1 == 1 && $n2 == 2 && $s1->code === $inv->ref.'-F01' && $s2->code === $inv->ref.'-F02', $s1->code);
 list($head, $rows1) = readCsv($sh->exportCsv($s1));
-check('export : colonnes feuille, ligne, ref, libelle, lot, ddm, stock_attendu, qte', $head === array('feuille', 'ligne', 'ref', 'libelle', 'lot', 'ddm', 'stock_attendu', 'qte'), implode(',', $head));
+check('export : colonnes feuille, ligne, ref, libelle, lot, ddm, stock_attendu, qte, a_verifier', $head === array('feuille', 'ligne', 'ref', 'libelle', 'lot', 'ddm', 'stock_attendu', 'qte', 'a_verifier'), implode(',', $head));
+$byL = array();
+foreach ($rows1 as $rr) {
+	$byL[$rr['lot']] = $rr;
+}
+check('export : lot connu ancien (DDM dépassée de plus de 90 jours) écarté de la feuille', !isset($byL['VIEUX']));
+check('export : lot en stock sans DDM signalé « DDM à relever »', isset($byL['SANSDDM']) && $byL['SANSDDM']['ddm'] === '' && strpos($byL['SANSDDM']['a_verifier'], 'relever') !== false);
+check('export : lot avec DDM, rien à vérifier', $byL['S1']['a_verifier'] === '');
 $lots1 = array_column($rows1, 'lot');
 check('export F01 : lignes S1 et S2 du produit A, avec leur identifiant de ligne', in_array('S1', $lots1, true) && in_array('S2', $lots1, true) && !in_array('B1', $lots1, true));
 $z0 = array_values(array_filter($rows1, function ($r) {
