@@ -165,7 +165,7 @@ print '</table>';
 print '</div><div class="fichehalfright">';
 print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('MMIInventoryProgress').'</th><th class="right">'.$langs->trans('MMIInventoryLines').'</th></tr>';
 print '<tr class="oddeven"><td><b>'.$langs->trans('Total').'</b></td><td class="right"><b>'.$stats['total'].'</b></td></tr>';
-foreach (array('a_compter', 'compte', 'conflit_ddm', 'autre_produit', 'erreur', 'regularise', 'ignore') as $s) {
+foreach (array('a_compter', 'a_recompter', 'compte', 'conflit_ddm', 'autre_produit', 'erreur', 'regularise', 'ignore') as $s) {
 	if (!empty($stats['state'][$s])) {
 		print '<tr class="oddeven"><td>'.mmiinventory_state_badge($s).'</td><td class="right">'.$stats['state'][$s].'</td></tr>';
 	}

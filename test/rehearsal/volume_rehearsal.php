@@ -10,7 +10,8 @@
  *   3. passage à blanc puis application de l'import ;
  *   4. conflits tranchés, passage en contrôle, prévisualisation ;
  *   5. régularisation par paquets, reprise des erreurs ;
- *   6. contrôles de fin et totaux.
+ *   6. contrôles de fin et totaux ;
+ *   7. PDF de synthèse. La photo relève aussi les lots proches, dépassés ou périmés.
  * Chaque étape est chronométrée. Tout est annulé à la fin : la base n'est pas modifiée.
  *
  * Mesures légèrement optimistes : dans la vraie régularisation chaque ligne est validée à part
@@ -31,6 +32,7 @@ chdir($racine);
 require_once $racine.'/master.inc.php';
 require_once __DIR__.'/../../class/mmiinventory_import.class.php';
 require_once __DIR__.'/../../class/mmiinventory_regul.class.php';
+require_once __DIR__.'/../../class/mmiinventory_pdf.class.php';
 
 global $db, $conf, $user, $dolibarr_main_prod;
 if (!empty($dolibarr_main_prod)) {
@@ -86,6 +88,12 @@ if (!is_array($rep)) {
 	exit(1);
 }
 $inv->fetch($invid);
+$alerts = array('proche' => 0, 'depassee' => 0, 'perime' => 0);
+foreach ($inv->computeLines($inv->getLines()) as $l) {
+	if (!empty($l->ddm_alert)) {
+		$alerts[$l->ddm_alert]++;
+	}
+}
 lap('1. photo ('.$rep['lines'].' lignes, '.$rep['batches'].' lots)');
 
 // 2. CSV simulé
@@ -148,6 +156,7 @@ for ($i = 0; $i < 18 && count($refs); $i++) {
 	$csv[] = $ref.';REPET'.$seed.'X'.$i.';'.($i < 15 ? sprintf('%02d/2027', mt_rand(1, 12)) : '').';'.mt_rand(1, 6);
 	$plan[$i < 15 ? 'inconnu' : 'inconnu_sans_ddm']++;
 }
+echo '       péremption à la photo : '.$alerts['proche'].' proche(s), '.$alerts['depassee'].' dépassée(s), '.$alerts['perime'].' périmé(s)'."\n";
 lap('2. CSV simulé ('.(count($csv) - 1).' lignes de comptage)');
 foreach ($plan as $k => $v) {
 	echo '       '.$k.' : '.$v."\n";
@@ -224,6 +233,8 @@ printf("       avant %s u / %s € ; après %s u / %s € ; écarts +%s / %s €
 	price2num($tot['qty_before'], 'MS'), price2num($tot['value_before'], 'MT'), price2num($tot['qty_after'], 'MS'), price2num($tot['value_after'], 'MT'),
 	price2num($tot['value_plus'], 'MT'), price2num($tot['value_minus'], 'MT'));
 echo '       état de l\'inventaire : '.MMIInventory::stateLabel($inv->state)."\n";
+$pdf = MMIInventoryPdf::build($inv, $rg);
+lap('7. PDF de synthèse ('.round(strlen($pdf) / 1024).' Ko, '.(substr($pdf, 0, 5) === '%PDF-' ? 'valide' : 'INVALIDE').')');
 
 $total = 0;
 foreach ($times as $t) {

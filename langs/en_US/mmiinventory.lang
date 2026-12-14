@@ -168,3 +168,17 @@ MMIInventoryCountNoBatch = no batch
 MMIInventoryCountHistory = Entries
 MMIInventoryCountCancel = cancel
 MMIInventoryCountCancelAsk = Cancel this entry? It stays logged.
+
+#
+# Control: recount, expiry; PDF report
+#
+MMIInventoryCountRecountOnly = Inventory under control: only lines sent back "to recount" accept entries.
+MMIInventoryRecount = To recount
+MMIInventoryRecountMotif = Reason (optional)
+MMIInventoryRecountDone = Line sent back to recount: its entries are cancelled (logged), it is excluded from regularisation until recounted.
+MMIInventoryFilterExpiry = Expiry
+MMIInventoryFilterRecount = To recount
+MMIInventoryDdmAlert_proche = Best-before close
+MMIInventoryDdmAlert_depassee = Best-before passed
+MMIInventoryDdmAlert_perime = Expired (not for sale)
+MMIInventoryExportPdf = Summary PDF

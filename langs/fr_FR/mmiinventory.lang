@@ -168,3 +168,17 @@ MMIInventoryCountNoBatch = sans lot
 MMIInventoryCountHistory = Saisies
 MMIInventoryCountCancel = annuler
 MMIInventoryCountCancelAsk = Annuler cette saisie ? Elle reste tracée.
+
+#
+# Contrôle : recomptage, péremption ; rapport PDF
+#
+MMIInventoryCountRecountOnly = Inventaire en contrôle : seules les lignes remises « à recompter » acceptent une saisie.
+MMIInventoryRecount = À recompter
+MMIInventoryRecountMotif = Motif (facultatif)
+MMIInventoryRecountDone = Ligne remise à recompter : ses saisies sont annulées (tracées), elle est exclue de la régularisation jusqu'au recomptage.
+MMIInventoryFilterExpiry = Péremption
+MMIInventoryFilterRecount = À recompter
+MMIInventoryDdmAlert_proche = DDM proche
+MMIInventoryDdmAlert_depassee = DDM dépassée
+MMIInventoryDdmAlert_perime = Périmé (hors vente)
+MMIInventoryExportPdf = PDF de synthèse

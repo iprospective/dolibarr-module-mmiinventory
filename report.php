@@ -18,12 +18,13 @@
 /**
  * \file    mmiinventory/report.php
  * \ingroup mmiinventory
- * \brief   Rapport de fin : contrôles automatiques, totaux avant / après, export CSV valorisé.
+ * \brief   Rapport de fin : contrôles automatiques, totaux avant / après, export CSV valorisé, PDF de synthèse.
  */
 
 require_once 'env.inc.php';
 require_once 'main_load.inc.php';
 require_once __DIR__.'/class/mmiinventory_regul.class.php';
+require_once __DIR__.'/class/mmiinventory_pdf.class.php';
 require_once __DIR__.'/lib/mmiinventory.lib.php';
 
 if (!isModEnabled('mmiinventory') || !$user->hasRight('mmiinventory', 'read')) {
@@ -44,6 +45,15 @@ if ($action === 'export') {
 	header('Content-Type: text/csv; charset=UTF-8');
 	header('Content-Disposition: attachment; filename="'.dol_sanitizeFileName($inv->ref).'_valorise.csv"');
 	print $csv;
+	$db->close();
+	exit;
+}
+
+if ($action === 'pdf') {
+	$content = MMIInventoryPdf::build($inv, $regul);
+	header('Content-Type: application/pdf');
+	header('Content-Disposition: attachment; filename="'.dol_sanitizeFileName($inv->ref).'_synthese.pdf"');
+	print $content;
 	$db->close();
 	exit;
 }
@@ -89,6 +99,7 @@ if (count($t['negative_lots'])) {
 
 print '<div class="tabsAction">';
 print dolGetButtonAction('', $langs->trans('MMIInventoryExportCsv'), 'default', $_SERVER['PHP_SELF'].'?id='.$inv->id.'&action=export');
+print dolGetButtonAction('', $langs->trans('MMIInventoryExportPdf'), 'default', $_SERVER['PHP_SELF'].'?id='.$inv->id.'&action=pdf');
 print '</div>';
 
 llxFooter();

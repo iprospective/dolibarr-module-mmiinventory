@@ -135,6 +135,8 @@ class MMIInventoryCounting
 				'origin' => $l->origin,
 				'message' => (string) ($l->error ? $l->error : $l->warning),
 				'counts' => $this->countsOf((int) $l->id),
+				'can_count' => ($this->inv->state === MMIInventory::STATE_COUNTING && $l->state !== MMIInventory::LINE_DONE)
+					|| ($this->inv->state === MMIInventory::STATE_CONTROL && $l->state === MMIInventory::LINE_RECOUNT),
 			);
 		}
 		if (!empty($prod->tobatch)) {
@@ -155,11 +157,13 @@ class MMIInventoryCounting
 					'origin' => '',
 					'message' => '',
 					'counts' => array(),
+					'can_count' => $this->inv->state === MMIInventory::STATE_COUNTING,
 				);
 			}
 		} elseif (!count($rows)) {
 			$rows[] = array('lineid' => 0, 'batch' => null, 'ddm_fiche' => '', 'ddm_counted' => '', 'qty_theo' => null,
-				'qty_counted' => null, 'state' => '', 'state_label' => 'Hors liste', 'origin' => '', 'message' => '', 'counts' => array());
+				'qty_counted' => null, 'state' => '', 'state_label' => 'Hors liste', 'origin' => '', 'message' => '', 'counts' => array(),
+				'can_count' => $this->inv->state === MMIInventory::STATE_COUNTING);
 		}
 		// Lots par DDM (le plus ancien d'abord : c'est l'ordre du rayon), lignes sans DDM à la fin.
 		usort($rows, function ($a, $b) {
@@ -213,7 +217,12 @@ class MMIInventoryCounting
 	{
 		$inv = $this->inv;
 		$r = array('status' => self::ERROR, 'message' => '', 'confirm' => '', 'lineid' => 0, 'countid' => 0);
-		if ($inv->state !== MMIInventory::STATE_COUNTING) {
+		$recount = false;
+		if ($inv->state === MMIInventory::STATE_CONTROL && !empty($data['lineid'])) {
+			$l = $inv->getLine((int) $data['lineid']);
+			$recount = ($l && $l->state === MMIInventory::LINE_RECOUNT);
+		}
+		if ($inv->state !== MMIInventory::STATE_COUNTING && !$recount) {
 			$r['message'] = 'L\'inventaire n\'est pas en comptage : saisie refusée';
 			return $r;
 		}

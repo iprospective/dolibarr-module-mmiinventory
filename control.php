@@ -44,7 +44,7 @@ $regul = new MMIInventoryRegul($inv);
  * Actions
  */
 
-if (in_array($action, array('resolve', 'regul'), true) && !mmiinventory_check_token()) {
+if (in_array($action, array('resolve', 'regul', 'recount'), true) && !mmiinventory_check_token()) {
 	setEventMessages($langs->trans('MMIInventoryBadToken'), null, 'errors');
 	$action = '';
 }
@@ -65,6 +65,13 @@ if ($action === 'resolve' && $user->hasRight('mmiinventory', 'control')) {
 		} else {
 			setEventMessages($inv->error, null, 'errors');
 		}
+	}
+}
+if ($action === 'recount' && $user->hasRight('mmiinventory', 'control')) {
+	if ($inv->requestRecount($user, GETPOST('lineid', 'int'), GETPOST('motif', 'alphanohtml')) > 0) {
+		setEventMessages($langs->trans('MMIInventoryRecountDone'), null, 'mesgs');
+	} else {
+		setEventMessages($inv->error, null, 'errors');
 	}
 }
 $batchResult = null;
@@ -142,6 +149,8 @@ $filters = array(
 	'noncomptes' => $langs->trans('MMIInventoryFilterUncounted'),
 	'erreurs' => $langs->trans('MMIInventoryFilterErrors'),
 	'alertes' => $langs->trans('MMIInventoryFilterWarnings'),
+	'peremption' => $langs->trans('MMIInventoryFilterExpiry'),
+	'recompter' => $langs->trans('MMIInventoryFilterRecount'),
 );
 print '<div class="tabsElem">';
 foreach ($filters as $k => $label) {
@@ -171,6 +180,12 @@ foreach ($lines as $l) {
 			break;
 		case 'alertes':
 			$keep = !empty($l->warning);
+			break;
+		case 'peremption':
+			$keep = ($l->ddm_alert !== '');
+			break;
+		case 'recompter':
+			$keep = ($l->state === MMIInventory::LINE_RECOUNT);
 			break;
 	}
 	if ($keep) {
@@ -207,6 +222,19 @@ foreach ($shown as $l) {
 	}
 	if ((float) $l->qty_theo < 0) {
 		print img_warning().' '.$langs->trans('MMIInventoryNegativeTheo').'<br>';
+	}
+	if ($l->ddm_alert !== '') {
+		$alertCls = array('proche' => 'status1', 'depassee' => 'status8', 'perime' => 'status9');
+		print dolGetBadge($langs->trans('MMIInventoryDdmAlert_'.$l->ddm_alert), '', $alertCls[$l->ddm_alert]).'<br>';
+	}
+	if ($canResolve && !in_array($l->state, array(MMIInventory::LINE_DONE, MMIInventory::LINE_RECOUNT), true)) {
+		print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'?id='.$inv->id.'&filter='.urlencode($filter).'" class="inline-block mmiinv-recount">';
+		print '<input type="hidden" name="token" value="'.newToken().'">';
+		print '<input type="hidden" name="action" value="recount">';
+		print '<input type="hidden" name="lineid" value="'.((int) $l->id).'">';
+		print '<input type="text" name="motif" class="width100" placeholder="'.dol_escape_htmltag($langs->trans('MMIInventoryRecountMotif')).'">';
+		print ' <button type="submit" class="button small">'.$langs->trans('MMIInventoryRecount').'</button>';
+		print '</form><br>';
 	}
 	if ($l->state === MMIInventory::LINE_CONFLICT && $canResolve) {
 		print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'?id='.$inv->id.'&filter='.urlencode($filter).'" class="inline-block">';

@@ -93,7 +93,7 @@ function mmiinventory_state_badge($state)
 	$map = array(
 		'brouillon' => 'status0', 'comptage' => 'status1', 'controle' => 'status3', 'regularise' => 'status4', 'annule' => 'status9',
 		'a_compter' => 'status0', 'compte' => 'status1', 'conflit_ddm' => 'status8', 'autre_produit' => 'status8',
-		'erreur' => 'status8', 'ignore' => 'status5',
+		'erreur' => 'status8', 'ignore' => 'status5', 'a_recompter' => 'status7',
 	);
 	$cls = isset($map[$state]) ? $map[$state] : 'status0';
 	return dolGetBadge(MMIInventory::stateLabel($state), '', $cls);

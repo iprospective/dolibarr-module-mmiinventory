@@ -1,7 +1,7 @@
 <?php
 /**
  * RM4112 — écrans des lots 1 et 2 rendus de bout en bout (liste, fiche, comptage et ses appels ajax,
- * import, contrôle, rapport).
+ * import, contrôle avec recomptage et péremption, rapport et son PDF).
  *
  * Chaque écran est exécuté dans un processus à part, en CLI, avec un administrateur et les droits du
  * module injectés, sur des données de test créées dans une transaction jamais validée : à la fin du
@@ -35,11 +35,17 @@ $scenarios = array(
 	'setup' => array('admin/setup.php', '', 'GET', array(), 'MMIINVENTORY_BLIND_DEFAULT'),
 	// Lot 2 : écran de comptage et appels ajax
 	'count' => array('count.php', 'comptage', 'GET', array('id' => '@id'), 'id="mmiinv-q"'),
-	'count_readonly' => array('count.php', 'controle', 'GET', array('id' => '@id'), 'id="mmiinv-readonly"'),
+	'count_readonly' => array('count.php', 'regularise', 'GET', array('id' => '@id'), 'id="mmiinv-readonly"'),
 	'ajax_search' => array('ajax/counting.php', 'comptage', 'GET', array('id' => '@id', 'action' => 'search', 'q' => '@ref'), '"exact":1'),
 	'ajax_product' => array('ajax/counting.php', 'comptage', 'GET', array('id' => '@id', 'action' => 'product', 'fk_product' => '@pid'), '"batch":"S1"'),
 	'ajax_save' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 's2', 'qty' => '3', 'token' => 'tok'), '"status":"ok"'),
 	'ajax_save_badtoken' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 'S2', 'qty' => '3', 'token' => 'faux'), 'Jeton de s'),
+	// Contrôle : recomptage, péremption ; rapport PDF
+	'control_peremption' => array('control.php', 'comptage', 'GET', array('id' => '@id', 'filter' => 'peremption'), 'tabsElem'),
+	'control_recount_form' => array('control.php', 'comptage', 'GET', array('id' => '@id'), 'value="recount"'),
+	'control_recount' => array('control.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'recount', 'lineid' => '@line', 'motif' => 'smoke', 'token' => 'tok'), 'recompter'),
+	'count_control' => array('count.php', 'controle', 'GET', array('id' => '@id'), 'id="mmiinv-recount-only"'),
+	'report_pdf' => array('report.php', 'regularise', 'GET', array('id' => '@id', 'action' => 'pdf'), '%PDF-'),
 	'ajax_newlot_noddm' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 'NEUF9', 'qty' => '1', 'token' => 'tok'), 'DDM obligatoire'),
 );
 
@@ -162,6 +168,9 @@ if ($s[1] !== '') {
 			$params[$k] = $invid;
 		} elseif ($v === '@conflict') {
 			$params[$k] = $conflict;
+		} elseif ($v === '@line') {
+			$ll = $inv->getLines(array('state' => 'compte'));
+			$params[$k] = count($ll) ? $ll[0]->id : 0;
 		} elseif ($v === '@pid') {
 			$params[$k] = $pid;
 		} elseif ($v === '@ref') {
