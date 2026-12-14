@@ -17,7 +17,10 @@
  * Mesures légèrement optimistes : dans la vraie régularisation chaque ligne est validée à part
  * (une écriture disque par ligne) ; ici tout reste dans une seule transaction.
  *
- * Lancer : php7.4 htdocs/custom/mmiinventory/test/rehearsal/volume_rehearsal.php [id_entrepôt] [graine]
+ * Mode --feuilles : le comptage passe par une feuille de comptage (export, remplissage, import, réexport
+ * pré-rempli, corrections, réimport) au lieu d'un CSV libre ; vérifie qu'aucune saisie n'est comptée deux fois.
+ *
+ * Lancer : php7.4 htdocs/custom/mmiinventory/test/rehearsal/volume_rehearsal.php [id_entrepôt] [graine] [--feuilles]
  * Refusé si la conf déclare une prod ($dolibarr_main_prod). NE PAS lancer en prod.
  */
 if (php_sapi_name() !== 'cli') {
@@ -33,6 +36,7 @@ require_once $racine.'/master.inc.php';
 require_once __DIR__.'/../../class/mmiinventory_import.class.php';
 require_once __DIR__.'/../../class/mmiinventory_regul.class.php';
 require_once __DIR__.'/../../class/mmiinventory_pdf.class.php';
+require_once __DIR__.'/../../class/mmiinventory_sheet.class.php';
 
 global $db, $conf, $user, $dolibarr_main_prod;
 if (!empty($dolibarr_main_prod)) {
@@ -52,8 +56,10 @@ $o = $db->fetch_object($db->query('SELECT rowid FROM '.MAIN_DB_PREFIX.'user WHER
 $user->fetch($o->rowid);
 $user->getrights();
 
-$whid = isset($argv[1]) ? (int) $argv[1] : 0;
-$seed = isset($argv[2]) ? (int) $argv[2] : 4112;
+$sheetsMode = in_array('--feuilles', $argv, true);
+$args = array_values(array_filter(array_slice($argv, 1), 'ctype_digit'));
+$whid = isset($args[0]) ? (int) $args[0] : 0;
+$seed = isset($args[1]) ? (int) $args[1] : 4112;
 mt_srand($seed);
 if (!$whid) {
 	$o = $db->fetch_object($db->query('SELECT fk_entrepot, COUNT(*) as n FROM '.MAIN_DB_PREFIX.'product_stock WHERE reel <> 0 GROUP BY fk_entrepot ORDER BY n DESC LIMIT 1'));
@@ -96,6 +102,7 @@ foreach ($inv->computeLines($inv->getLines()) as $l) {
 }
 lap('1. photo ('.$rep['lines'].' lignes, '.$rep['batches'].' lots)');
 
+if (!$sheetsMode) {
 // 2. CSV simulé
 $p = MAIN_DB_PREFIX;
 $lines = $inv->getLines();
@@ -183,6 +190,96 @@ $n = $imp->apply($user, $entries, 'repetition.csv');
 lap('3b. import appliqué ('.$n.' saisies)');
 if ($n <= 0) {
 	echo '       KO : '.$imp->error."\n";
+}
+
+} else {
+	// 2-3 (mode --feuilles). Une feuille sur tout l'entrepôt, remplie, importée, réexportée
+	// pré-remplie, corrigée, réimportée : vérifie le remplacement sans double compte au volume réel.
+	$sh = new MMIInventorySheet($inv);
+	$num = $sh->create($user, 'Répétition', array('with_known_lots' => 1));
+	$sheet = $sh->fetch($num);
+	$csv = $sh->exportCsv($sheet);
+	$rows = array_map(function ($l) {
+		return str_getcsv($l, ';');
+	}, explode("\n", trim(substr($csv, 3))));
+	$head = array_shift($rows);
+	$ix = array_flip($head);
+	lap('2. feuille '.$sheet->code.' exportée ('.count($rows).' lignes)');
+	$plan = array('juste' => 0, 'ecart' => 0, 'vide' => 0, 'stock0_retrouve' => 0, 'ajout_bas' => 0);
+	$expected = array();	// clé produit|lot => quantité attendue après le dernier import
+	foreach ($rows as $k => $r) {
+		$theo = $r[$ix['ligne']] === '' ? 0 : max(0, (float) str_replace(',', '.', $r[$ix['stock_attendu']]));
+		if ($r[$ix['ligne']] === '') {
+			if (pct(4)) {
+				$rows[$k][$ix['qte']] = (string) mt_rand(1, 3);
+				$plan['stock0_retrouve']++;
+			}
+		} elseif (pct(3)) {
+			$plan['vide']++;
+		} elseif (pct(6)) {
+			$rows[$k][$ix['qte']] = (string) max(0, $theo + (mt_rand(0, 1) ? 1 : -1) * mt_rand(1, 3));
+			$plan['ecart']++;
+		} else {
+			$rows[$k][$ix['qte']] = (string) $theo;
+			$plan['juste']++;
+		}
+	}
+	$refs = array();
+	foreach ($rows as $r) {
+		if ($r[$ix['lot']] !== '') {
+			$refs[$r[$ix['ref']]] = 1;
+		}
+	}
+	$refs = array_keys($refs);
+	for ($i = 0; $i < 15 && count($refs); $i++) {
+		$add = array_fill(0, count($head), '');
+		$add[$ix['ref']] = $refs[mt_rand(0, count($refs) - 1)];
+		$add[$ix['lot']] = 'REPET'.$seed.'F'.$i;
+		$add[$ix['ddm']] = sprintf('%02d/2027', mt_rand(1, 12));
+		$add[$ix['qte']] = (string) mt_rand(1, 6);
+		$rows[] = $add;
+		$plan['ajout_bas']++;
+	}
+	foreach ($plan as $k => $v) {
+		echo '       '.$k.' : '.$v."\n";
+	}
+	$toCsv = function ($head, $rows) {
+		$fh = fopen('php://temp', 'r+');
+		fputcsv($fh, $head, ';');
+		foreach ($rows as $r) {
+			fputcsv($fh, $r, ';');
+		}
+		rewind($fh);
+		return stream_get_contents($fh);
+	};
+	$imp = new MMIInventoryImport($inv);
+	$entries = $imp->analyse($imp->parseCsv($toCsv($head, $rows)));
+	$sum = MMIInventoryImport::summary($entries);
+	$n = $imp->apply($user, $entries, 'repetition');
+	lap('3a. import F01 ('.$n.' saisies, '.$sum['skipped'].' vides, '.$sum['rejected'].' rejets)');
+	$before = $db->fetch_object($db->query("SELECT SUM(qty_counted) as s, COUNT(qty_counted) as n FROM ".MAIN_DB_PREFIX."mmiinventory_line WHERE fk_inventory = ".((int) $invid)));
+	// Réexport pré-rempli, 30 corrections de +1, réimport : le total doit monter de 30 exactement.
+	$csv = $sh->exportCsv($sheet);
+	$rows = array_map(function ($l) {
+		return str_getcsv($l, ';');
+	}, explode("\n", trim(substr($csv, 3))));
+	$head = array_shift($rows);
+	$fixed = 0;
+	foreach ($rows as $k => $r) {
+		if ($fixed < 30 && $r[$ix['qte']] !== '' && $r[$ix['ligne']] !== '') {
+			$rows[$k][$ix['qte']] = (string) ((float) str_replace(',', '.', $r[$ix['qte']]) + 1);
+			$fixed++;
+		}
+	}
+	lap('3b. F01 réexportée pré-remplie, '.$fixed.' corrections');
+	$imp = new MMIInventoryImport($inv);
+	$entries = $imp->analyse($imp->parseCsv($toCsv($head, $rows)));
+	$replaced = $imp->replaced;
+	$n = $imp->apply($user, $entries, 'repetition');
+	$after = $db->fetch_object($db->query("SELECT SUM(qty_counted) as s, COUNT(qty_counted) as n FROM ".MAIN_DB_PREFIX."mmiinventory_line WHERE fk_inventory = ".((int) $invid)));
+	lap('3c. F01 réimportée ('.$replaced.' saisies remplacées, '.$n.' nouvelles)');
+	$ok = abs(((float) $after->s - (float) $before->s) - $fixed) < 0.0001 && (int) $after->n === (int) $before->n;
+	echo '       '.($ok ? 'ok   ' : 'KO   ').'total compté '.price2num($before->s, 'MS').' → '.price2num($after->s, 'MS').' (+'.$fixed.' attendu), lignes comptées '.$before->n.' → '.$after->n."\n";
 }
 
 // 4. Conflits tranchés, contrôle, prévisualisation
