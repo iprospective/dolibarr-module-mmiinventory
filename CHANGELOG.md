@@ -2,6 +2,18 @@
 
 Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
 
+## Non publié — branche `4112-controle-recomptage-pdf` (2026-12) — compléments du contrôle
+- **Remise à recompter** (chapitre 53 § 5.3) : depuis le contrôle, avec un motif ; les saisies de la
+  ligne sont annulées (tracées), la ligne est exclue de la régularisation et **empêche la clôture**
+  tant qu'elle n'est pas recomptée ; en contrôle, seules ces lignes acceptent une saisie (écran de
+  comptage compris). Signalée par les contrôles de fin.
+- **Alertes de péremption** (§ 4) à l'instant de référence, sur les paliers de mmiproductdluo :
+  DDM proche (seuil antigaspi), dépassée, périmée (au-delà du délai de vente) ; pastille sur la ligne
+  et filtre « Péremption » au contrôle. Jour calendaire en heure du serveur.
+- **PDF de synthèse** (§ 7) depuis le rapport : identité, avancement, contrôles de fin, totaux,
+  péremption, 30 plus gros écarts en valeur.
+- Répétition au volume réel : mesure du PDF et relevé de la péremption à la photo.
+
 ## Non publié — branche `4112-ecran-comptage` (2026-12) — lot 2
 - Écran de comptage (onglet « Comptage », chapitre 53 § 5.2) : recherche par référence, libellé ou
   code-barres (un scan ou une référence exacte ouvre le produit), lots du produit **y compris à stock 0
