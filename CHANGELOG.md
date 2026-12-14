@@ -2,6 +2,20 @@
 
 Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
 
+## Non publié — branche `4112-feuilles-de-comptage` (2026-12) — second mode de comptage
+- **Feuilles de comptage** (tableurs), à côté de l'écran : numérotées par inventaire (`<réf>-F01`…),
+  périmètre (référence ou libellé, catégorie, non comptées seulement), export CSV avec une ligne par
+  ligne d'inventaire **identifiée par son identifiant**, plus les lots connus hors liste encore en
+  rayon (DDM pas dépassée de plus de `MMIPRODUCTDLUO_PERIME_ALLONGE`, 90 j) ; stock attendu masqué en
+  comptage aveugle ; colonne `a_verifier` (« DDM à relever ») pour les lots sans DDM.
+- **Import incrémental sans double compte** : chaque import d'une feuille remplace les saisies du
+  précédent import de la même feuille (annulées, tracées), sans toucher aux autres feuilles ni aux
+  saisies de l'écran ; réexport pré-rempli ; quantité vide = non comptée ; lignes ajoutées en bas
+  (lot connu, nouveau lot avec DDM, DDM au mois) rattachées à la feuille ; garde-fous (feuille d'un
+  autre inventaire, deux feuilles par fichier, ligne inconnue, référence changée).
+- Nouvelle table `llx_mmiinventory_sheet` : **réactiver le module** après déploiement.
+- Répétition au volume réel en mode `--feuilles`.
+
 ## Non publié — branche `4112-controle-recomptage-pdf` (2026-12) — compléments du contrôle
 - **Remise à recompter** (chapitre 53 § 5.3) : depuis le contrôle, avec un motif ; les saisies de la
   ligne sont annulées (tracées), la ligne est exclue de la régularisation et **empêche la clôture**
