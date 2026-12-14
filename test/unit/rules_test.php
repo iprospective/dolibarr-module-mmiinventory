@@ -9,7 +9,8 @@
  *   · quantités saisies au format français, refus du négatif ;
  *   · formule d'écart : une vente entre la photo et le comptage n'est pas retirée deux fois (D064) ;
  *   · conflit de DDM, DDM absente ;
- *   · lecture des en-têtes CSV.
+ *   · lecture des en-têtes CSV ;
+ *   · alerte de péremption (proche, dépassée, périmé) sur les paliers de mmiproductdluo.
  *
  * Lancer : php7.4 test/unit/rules_test.php (depuis n'importe où).
  */
@@ -115,6 +116,20 @@ check('en-têtes anglais / code-barres reconnus', $m === array('barcode' => 0, '
 check('séparateur « ; » deviné', MMIInventoryRules::detectSeparator('ref;lot;ddm;qte') === ';');
 check('séparateur tabulation deviné', MMIInventoryRules::detectSeparator("ref\tlot\tqte") === "\t");
 check('séparateur « , » deviné', MMIInventoryRules::detectSeparator('ref,lot,ddm,qte') === ',');
+
+// ── Alerte de péremption (paliers mmiproductdluo : antigaspi 2 j, vente 59 j après DDM) ──
+date_default_timezone_set('Europe/Paris');
+$ref = mktime(10, 30, 0, 1, 4, 2027);	// 04/01/2027 10:30
+check('DDM lointaine : pas d\'alerte', MMIInventoryRules::ddmAlert('2027-03-31', $ref) === '');
+check('DDM à 3 jours : pas encore proche', MMIInventoryRules::ddmAlert('2027-01-07', $ref) === '');
+check('DDM à 2 jours : proche (borne incluse)', MMIInventoryRules::ddmAlert('2027-01-06', $ref) === 'proche');
+check('DDM le jour même : proche', MMIInventoryRules::ddmAlert('2027-01-04', $ref) === 'proche');
+check('DDM la veille : dépassée', MMIInventoryRules::ddmAlert('2027-01-03', $ref) === 'depassee');
+check('DDM dépassée de 59 jours : encore en vente (dépassée)', MMIInventoryRules::ddmAlert('2026-11-06', $ref) === 'depassee');
+check('DDM dépassée de 60 jours : périmé', MMIInventoryRules::ddmAlert('2026-11-05', $ref) === 'perime');
+check('seuils paramétrables (antigaspi 10 j)', MMIInventoryRules::ddmAlert('2027-01-12', $ref, 10, 59) === 'proche');
+check('inventaire créé à 00:30 (heure de Paris) : jour du 04/01, pas la veille', MMIInventoryRules::ddmAlert('2027-01-03', mktime(0, 30, 0, 1, 4, 2027)) === 'depassee');
+check('sans DDM : pas d\'alerte', MMIInventoryRules::ddmAlert('', $ref) === '');
 
 echo "\n".($fails ? $fails.' ÉCHEC(S)' : 'TOUT EST VERT')."\n";
 exit($fails ? 1 : 0);

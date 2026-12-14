@@ -247,6 +247,40 @@ class MMIInventoryRules
 	}
 
 	/**
+	 * Alerte de péremption d'un lot à une date donnée (chapitre 53 § 4), sur les paliers de
+	 * mmiproductdluo (jours restants avant la DDM) : « proche » dans le seuil antigaspi, « dépassée »
+	 * une fois la DDM passée, « périmé » au-delà du délai de vente après DDM (hors vente).
+	 *
+	 * @param  string $ddm           DDM retenue (AAAA-MM-JJ, '' si aucune)
+	 * @param  int    $refTs         Date de référence (timestamp)
+	 * @param  int    $antigaspiDays Seuil antigaspi en jours avant la DDM (MMIPRODUCTDLUO_ANTIGASPI, 2)
+	 * @param  int    $perimeDays    Délai de vente après la DDM (MMIPRODUCTDLUO_PERIME, 59)
+	 * @return string                '' | 'proche' | 'depassee' | 'perime'
+	 */
+	public static function ddmAlert($ddm, $refTs, $antigaspiDays = 2, $perimeDays = 59)
+	{
+		$ddm = (string) $ddm;
+		if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $ddm, $m) || !$refTs) {
+			return '';
+		}
+		// Jour calendaire dans le fuseau du serveur (Europe/Paris), pas en UTC : un inventaire créé
+		// entre minuit et 1 h ne doit pas être daté de la veille. round() absorbe les changements d'heure.
+		$d = mktime(0, 0, 0, (int) $m[2], (int) $m[3], (int) $m[1]);
+		$r = mktime(0, 0, 0, (int) date('n', $refTs), (int) date('j', $refTs), (int) date('Y', $refTs));
+		$left = (int) round(($d - $r) / 86400);	// jours restants avant la DDM
+		if ($left < -((int) $perimeDays)) {
+			return 'perime';
+		}
+		if ($left < 0) {
+			return 'depassee';
+		}
+		if ($left <= (int) $antigaspiDays) {
+			return 'proche';
+		}
+		return '';
+	}
+
+	/**
 	 * Clé d'une ligne d'inventaire dans un entrepôt : produit + lot (insensible à la casse).
 	 *
 	 * @param  int         $fk_product Produit

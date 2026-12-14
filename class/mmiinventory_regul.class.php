@@ -356,7 +356,7 @@ class MMIInventoryRegul
 		// 3. Aucune ligne non traitée.
 		$bad = array();
 		foreach ($lines as $l) {
-			if (in_array($l->state, array(MMIInventory::LINE_CONFLICT, MMIInventory::LINE_OTHERPRODUCT, MMIInventory::LINE_ERROR, MMIInventory::LINE_TODO, MMIInventory::LINE_COUNTED), true)) {
+			if (in_array($l->state, array(MMIInventory::LINE_CONFLICT, MMIInventory::LINE_OTHERPRODUCT, MMIInventory::LINE_ERROR, MMIInventory::LINE_TODO, MMIInventory::LINE_COUNTED, MMIInventory::LINE_RECOUNT), true)) {
 				$bad[] = $l->product_ref.($l->batch ? ' lot '.$l->batch : '').' : '.MMIInventory::stateLabel($l->state).($l->error ? ' — '.$l->error : '');
 			}
 		}

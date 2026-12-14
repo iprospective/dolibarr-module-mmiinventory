@@ -51,6 +51,7 @@ class MMIInventory
 	const LINE_ERROR = 'erreur';
 	const LINE_DONE = 'regularise';
 	const LINE_IGNORED = 'ignore';
+	const LINE_RECOUNT = 'a_recompter';
 
 	// Origines de ligne
 	const ORIGIN_PHOTO = 'photo';
@@ -518,11 +519,12 @@ class MMIInventory
 	public function addCount($user, $lineid, $qty, $ddm, $count_ts, $source = 'ecran', $import_ref = '', $refresh = true)
 	{
 		global $conf;
-		if ($this->state !== self::STATE_COUNTING) {
+		$line = $this->getLine($lineid);
+		// En contrôle, seules les lignes remises à recompter acceptent une saisie (chapitre 53 § 2).
+		if ($this->state !== self::STATE_COUNTING && !($this->state === self::STATE_CONTROL && $line && $line->state === self::LINE_RECOUNT)) {
 			$this->error = 'Saisie refusée : l\'inventaire n\'est pas en comptage';
 			return -1;
 		}
-		$line = $this->getLine($lineid);
 		if (!$line) {
 			$this->error = 'Ligne '.$lineid.' introuvable dans l\'inventaire';
 			return -1;
@@ -666,6 +668,11 @@ class MMIInventory
 		if ($state === self::LINE_COUNTED || $state === self::LINE_TODO) {
 			$reason = '';
 		}
+		// Une ligne remise à recompter le reste tant qu'aucune nouvelle saisie n'est faite.
+		if ($line->state === self::LINE_RECOUNT && $n == 0) {
+			$state = self::LINE_RECOUNT;
+			$reason = (string) $line->error;
+		}
 		// Une ligne en erreur de régularisation garde son état tant qu'elle n'est pas reprise.
 		if ($line->state === self::LINE_ERROR && $state === self::LINE_COUNTED) {
 			$state = self::LINE_ERROR;
@@ -688,6 +695,46 @@ class MMIInventory
 			$this->error = $this->db->lasterror();
 			return -1;
 		}
+		return 1;
+	}
+
+	/**
+	 * Remet une ligne à recompter (chapitre 53 § 5.3) : ses saisies actives sont annulées (elles
+	 * restent tracées) et la ligne attend un nouveau comptage. Elle est exclue de la régularisation
+	 * tant qu'elle n'est pas recomptée ; en contrôle, elle seule accepte encore une saisie.
+	 *
+	 * @param  User   $user   Contrôleur
+	 * @param  int    $lineid Ligne
+	 * @param  string $motif  Motif (facultatif)
+	 * @return int            1 si OK, <0 si erreur
+	 */
+	public function requestRecount($user, $lineid, $motif = '')
+	{
+		if (!in_array($this->state, array(self::STATE_COUNTING, self::STATE_CONTROL), true)) {
+			$this->error = 'Recomptage possible seulement en comptage ou en contrôle';
+			return -1;
+		}
+		$line = $this->getLine($lineid);
+		if (!$line || $line->state === self::LINE_DONE) {
+			$this->error = 'Ligne introuvable ou déjà régularisée';
+			return -1;
+		}
+		$p = $this->db->prefix();
+		$now = dol_now();
+		$why = 'À recompter'.(trim($motif) !== '' ? ' : '.trim($motif) : '').' (demandé par '.$user->login.' le '.dol_print_date($now, 'dayhour').')';
+		$this->db->begin();
+		$ok = $this->db->query("UPDATE ".$p."mmiinventory_line SET state = '".self::LINE_RECOUNT."', error = '".$this->db->escape(dol_trunc($why, 250, 'right', 'UTF-8', 1))."' WHERE fk_inventorydet = ".((int) $lineid));
+		$ok = $ok && $this->db->query("UPDATE ".$p."mmiinventory_count SET cancelled = 1, date_cancel = '".$this->db->idate($now)."', fk_user_cancel = ".((int) $user->id)." WHERE fk_inventorydet = ".((int) $lineid)." AND cancelled = 0");
+		if (!$ok) {
+			$this->error = $this->db->lasterror();
+			$this->db->rollback();
+			return -1;
+		}
+		if ($this->refreshLine($lineid) < 0) {
+			$this->db->rollback();
+			return -1;
+		}
+		$this->db->commit();
 		return 1;
 	}
 
@@ -940,6 +987,8 @@ class MMIInventory
 	{
 		$now = $now ? $now : dol_now();
 		$mv = $this->movementsAfterRef();
+		$antigaspi = getDolGlobalInt('MMIPRODUCTDLUO_ANTIGASPI', 2);
+		$perime = getDolGlobalInt('MMIPRODUCTDLUO_PERIME', 59);
 		$countedProducts = array();
 		foreach ($lines as $l) {
 			if ($l->qty_counted !== null) {
@@ -948,6 +997,8 @@ class MMIInventory
 		}
 		foreach ($lines as $l) {
 			$key = MMIInventoryRules::lineKey($l->fk_product, $l->batch);
+			$ddmRetained = !empty($l->ddm_resolved) ? $l->ddm_resolved : (!empty($l->ddm_counted) ? $l->ddm_counted : (string) $l->ddm_fiche);
+			$l->ddm_alert = $l->batch ? MMIInventoryRules::ddmAlert($ddmRetained, $this->date_ref ? $this->date_ref : $now, $antigaspi, $perime) : '';
 			$l->pmp_calc = $l->state === self::LINE_DONE && $l->pmp !== null ? (float) $l->pmp : (float) $l->product_pmp;
 			if ($l->state === self::LINE_DONE) {
 				$l->treatment = 'done';
@@ -971,7 +1022,7 @@ class MMIInventory
 				$l->target = null;
 				$until = $now;
 			}
-			if (in_array($l->state, array(self::LINE_CONFLICT, self::LINE_OTHERPRODUCT), true)) {
+			if (in_array($l->state, array(self::LINE_CONFLICT, self::LINE_OTHERPRODUCT, self::LINE_RECOUNT), true)) {
 				$l->treatment = 'blocked';
 			}
 			$between = 0.0;
@@ -1084,7 +1135,7 @@ class MMIInventory
 			self::STATE_DONE => 'Régularisé', self::STATE_CANCELED => 'Annulé',
 			self::LINE_TODO => 'À compter', self::LINE_COUNTED => 'Compté', self::LINE_CONFLICT => 'Conflit DDM',
 			self::LINE_OTHERPRODUCT => 'Lot d\'un autre produit', self::LINE_ERROR => 'En erreur',
-			self::LINE_IGNORED => 'Ignoré',
+			self::LINE_IGNORED => 'Ignoré', self::LINE_RECOUNT => 'À recompter',
 		);
 		return isset($labels[$state]) ? $labels[$state] : $state;
 	}

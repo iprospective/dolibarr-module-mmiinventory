@@ -39,12 +39,14 @@ $inv = new MMIInventory($db);
 if (!($id > 0) || $inv->fetch($id) <= 0) {
 	accessforbidden($langs->trans('MMIInventoryNotFound'));
 }
-$canCount = $user->hasRight('mmiinventory', 'count') && $inv->state === MMIInventory::STATE_COUNTING;
+$canCount = $user->hasRight('mmiinventory', 'count') && in_array($inv->state, array(MMIInventory::STATE_COUNTING, MMIInventory::STATE_CONTROL), true);
 
 llxHeader('', $langs->trans('MMIInventoryTabCount'));
 mmiinventory_banner($inv, 'count');
 
-if ($inv->state !== MMIInventory::STATE_COUNTING) {
+if ($inv->state === MMIInventory::STATE_CONTROL) {
+	print '<div class="info" id="mmiinv-recount-only">'.$langs->trans('MMIInventoryCountRecountOnly').'</div>';
+} elseif ($inv->state !== MMIInventory::STATE_COUNTING) {
 	print '<div class="warning" id="mmiinv-readonly">'.$langs->trans('MMIInventoryCountClosed', MMIInventory::stateLabel($inv->state)).'</div>';
 } elseif (!$user->hasRight('mmiinventory', 'count')) {
 	print '<div class="warning" id="mmiinv-readonly">'.$langs->trans('MMIInventoryCountNoRight').'</div>';
@@ -55,6 +57,7 @@ $cfg = array(
 	'id' => (int) $inv->id,
 	'token' => newToken(),
 	'canCount' => $canCount ? 1 : 0,
+	'counting' => $inv->state === MMIInventory::STATE_COUNTING ? 1 : 0,
 	'blind' => (int) $inv->blind,
 	'fk_product' => GETPOST('fk_product', 'int'),
 	'txt' => array(
@@ -170,19 +173,19 @@ print '</div>';
 			h += '<td class="right"><b>' + num(r.qty_counted) + '</b></td>';
 			h += '<td>' + esc(r.state_label) + (r.message ? '<br><span class="warning">' + esc(r.message) + '</span>' : '') + '</td>';
 			h += '<td>';
-			if (C.canCount && r.state !== 'regularise') {
+			if (C.canCount && r.can_count) {
 				h += '<input type="text" class="qty flat" inputmode="decimal" placeholder="' + esc(T.qty) + '"> ';
 				if (r.batch !== null && r.batch !== '') {
 					h += '<input type="text" class="ddm flat" value="' + esc(ddmVal) + '" placeholder="JJ/MM/AAAA" title="' + esc(T.ddmRule) + '">';
 				}
 			}
-			h += '</td><td>' + (C.canCount && r.state !== 'regularise' ? '<button type="button" class="button smallpaddingimp mmiinv-save">' + esc(T.add) + '</button>' : '') + '</td></tr>';
+			h += '</td><td>' + (C.canCount && r.can_count ? '<button type="button" class="button smallpaddingimp mmiinv-save">' + esc(T.add) + '</button>' : '') + '</td></tr>';
 			if (r.counts && r.counts.length) {
 				h += '<tr class="oddeven mmiinv-hist"><td></td><td colspan="' + (C.blind ? 5 : 6) + '">' + esc(T.history) + ' : ';
 				$.each(r.counts, function (j, c) {
 					h += '<span class="' + (c.cancelled ? 'cancelled' : '') + '">' + esc(c.date) + ' ' + esc(c.login) + ' : <b>' + num(c.qty) + '</b>'
 						+ (c.ddm ? ' (DDM ' + esc(c.ddm) + ')' : '') + ' [' + esc(c.source) + ']</span>';
-					if (C.canCount && !c.cancelled && r.state !== 'regularise') {
+					if (C.canCount && C.counting && !c.cancelled && r.state !== 'regularise') {
 						h += ' <a href="#" class="mmiinv-cancel" data-countid="' + c.id + '">' + esc(T.cancel) + '</a>';
 					}
 					h += ' · ';
@@ -191,7 +194,7 @@ print '</div>';
 			}
 		});
 		h += '</table></div>';
-		if (C.canCount && parseInt(p.tobatch, 10)) {
+		if (C.canCount && C.counting && parseInt(p.tobatch, 10)) {
 			h += '<div class="marginbottomonly margintoponly"><b>' + esc(T.newBatch) + '</b> : '
 				+ '<input type="text" id="mmiinv-newbatch" class="flat minwidth100" placeholder="' + esc(T.batch) + '"> '
 				+ '<input type="text" id="mmiinv-newddm" class="ddm flat" placeholder="JJ/MM/AAAA"> '
