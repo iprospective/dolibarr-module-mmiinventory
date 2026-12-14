@@ -179,7 +179,7 @@ class MMIInventoryRegul
 		}
 
 		$out['remaining'] = count($this->pendingLineIds(false));
-		$blocked = $inv->getLines(array('state' => array(MMIInventory::LINE_CONFLICT, MMIInventory::LINE_OTHERPRODUCT, MMIInventory::LINE_ERROR)));
+		$blocked = $inv->getLines(array('state' => array(MMIInventory::LINE_CONFLICT, MMIInventory::LINE_OTHERPRODUCT, MMIInventory::LINE_ERROR, MMIInventory::LINE_RECOUNT)));
 		if ($out['remaining'] == 0 && count($blocked) == 0) {
 			if ($inv->setState($user, MMIInventory::STATE_DONE) > 0) {
 				$out['finished'] = true;

@@ -149,7 +149,9 @@ foreach ($rg->finalChecks() as $c) {
 		$pending = $c;
 	}
 }
+$inv->fetch($invid);
 check('régularisation : la ligne à recompter n\'est pas régularisée', is_array($res) && $l->state === 'a_recompter');
+check('… et l\'inventaire n\'est PAS clôturé tant qu\'elle reste à recompter', empty($res['finished']) && $inv->state === MMIInventory::STATE_CONTROL, $inv->state);
 check('contrôles de fin : la ligne à recompter est signalée', $pending && !$pending['ok'] && strpos(implode(' ', $pending['details']), 'PROCHE') !== false);
 $cnt->save($user, array('lineid' => $ids['PROCHE'], 'qty' => '3'));
 $res = $rg->runBatch($user, 50);
