@@ -121,6 +121,10 @@ function mmiinventory_print_import_report($inv, $entries)
 {
 	global $langs;
 	$labels = array(MMIInventoryImport::APPLIED => $langs->trans('MMIInventoryImportApplied'), MMIInventoryImport::CREATED => $langs->trans('MMIInventoryImportCreated'), MMIInventoryImport::REJECTED => $langs->trans('MMIInventoryImportRejected'));
+	// Lignes de feuille laissées vides (non comptées) : comptées au résumé, pas détaillées.
+	$entries = array_filter($entries, function ($e) {
+		return $e['status'] !== MMIInventoryImport::SKIPPED;
+	});
 	$badge = array(MMIInventoryImport::APPLIED => 'status4', MMIInventoryImport::CREATED => 'status1', MMIInventoryImport::REJECTED => 'status8');
 	print '<div class="div-table-responsive"><table class="tagtable liste">';
 	print '<tr class="liste_titre"><th>'.$langs->trans('Line').'</th><th>'.$langs->trans('Status').'</th><th>'.$langs->trans('Product').'</th><th>'.$langs->trans('Batch').'</th><th>DDM</th><th class="right">'.$langs->trans('Qty').'</th><th>'.$langs->trans('MMIInventoryImportReason').'</th></tr>';

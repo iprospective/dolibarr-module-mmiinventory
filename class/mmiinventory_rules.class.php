@@ -313,7 +313,7 @@ class MMIInventoryRules
 	 *
 	 * @param  string[] $headers Intitulés lus
 	 * @return array             champ => index de colonne ; champs : ref, barcode, product, warehouse,
-	 *                           batch, ddm, qty, date, confirm
+	 *                           batch, ddm, qty, date, confirm, sheet (code de feuille), line (identifiant de ligne)
 	 */
 	public static function mapHeaders($headers)
 	{
@@ -327,6 +327,8 @@ class MMIInventoryRules
 			'qty' => array('qte', 'qty', 'quantite', 'quantity', 'quantitecomptee', 'compte'),
 			'date' => array('datecomptage', 'dateheure', 'dateheurecomptage', 'horodatage', 'countedat'),
 			'confirm' => array('confirmeautreproduit', 'confirmation', 'confirme', 'confirm'),
+			'sheet' => array('feuille', 'sheet', 'codefeuille', 'feuilledecomptage'),
+			'line' => array('ligne', 'idligne', 'line', 'lineid', 'identifiantligne'),
 		);
 		$map = array();
 		foreach ((array) $headers as $idx => $h) {

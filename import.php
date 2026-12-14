@@ -25,6 +25,7 @@ require_once 'env.inc.php';
 require_once 'main_load.inc.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 require_once __DIR__.'/class/mmiinventory_import.class.php';
+require_once __DIR__.'/class/mmiinventory_sheet.class.php';
 require_once __DIR__.'/lib/mmiinventory.lib.php';
 
 if (!isModEnabled('mmiinventory') || !$user->hasRight('mmiinventory', 'read') || !$user->hasRight('mmiinventory', 'count')) {
@@ -58,6 +59,51 @@ function mmiinventory_default_ts($value)
 		return false;
 	}
 	return dol_stringtotime($d['datetime'], 0);
+}
+
+$sheets = new MMIInventorySheet($inv);
+
+// Feuille de comptage : création (puis téléchargement immédiat) ou réexport pré-rempli.
+if ($action === 'createsheet') {
+	if (!mmiinventory_check_token()) {
+		setEventMessages($langs->trans('MMIInventoryBadToken'), null, 'errors');
+		$action = '';
+	} elseif ($inv->state !== MMIInventory::STATE_COUNTING) {
+		setEventMessages($langs->trans('MMIInventoryImportNotCounting'), null, 'errors');
+		$action = '';
+	} else {
+		$num = $sheets->create($user, GETPOST('sheet_label', 'alphanohtml'), array(
+			'filter_text' => GETPOST('sheet_filter', 'alphanohtml'),
+			'fk_categorie' => GETPOST('sheet_categ', 'int') > 0 ? GETPOST('sheet_categ', 'int') : 0,
+			'only_uncounted' => GETPOST('sheet_uncounted', 'int') ? 1 : 0,
+			'with_known_lots' => GETPOST('sheet_knownlots', 'int') ? 1 : 0,
+		));
+		if ($num > 0) {
+			header('Location: '.$_SERVER['PHP_SELF'].'?id='.$inv->id.'&created='.$num);
+			exit;
+		}
+		setEventMessages($sheets->error, null, 'errors');
+		$action = '';
+	}
+}
+if ($action === 'sheet') {
+	$sheet = $sheets->fetch(GETPOST('num', 'int'));
+	if ($sheet) {
+		$csv = $sheets->exportCsv($sheet);
+		header('Content-Type: text/csv; charset=UTF-8');
+		header('Content-Disposition: attachment; filename="'.dol_sanitizeFileName($sheet->code).'.csv"');
+		print $csv;
+		$db->close();
+		exit;
+	}
+	setEventMessages($langs->trans('MMIInventorySheetNotFound'), null, 'errors');
+	$action = '';
+}
+if (GETPOST('created', 'int') > 0) {
+	$created = $sheets->fetch(GETPOST('created', 'int'));
+	if ($created) {
+		setEventMessages($langs->trans('MMIInventorySheetCreated', $created->code), null, 'mesgs');
+	}
 }
 
 $entries = null;
@@ -130,6 +176,55 @@ if (in_array($action, array('dryrun', 'apply'), true)) {
 llxHeader('', $langs->trans('MMIInventoryTabImport'));
 mmiinventory_banner($inv, 'import');
 
+// ── Feuilles de comptage ────────────────────────────────────────────────────
+print load_fiche_titre($langs->trans('MMIInventorySheets'), '', '');
+print '<div class="opacitymedium">'.$langs->trans('MMIInventorySheetsHelp').'</div><br>';
+$list = $sheets->fetchAll();
+print '<div class="div-table-responsive"><table class="noborder centpercent" id="mmiinv-sheets">';
+print '<tr class="liste_titre"><th>'.$langs->trans('MMIInventorySheet').'</th><th>'.$langs->trans('Label').'</th><th>'.$langs->trans('MMIInventorySheetScope').'</th><th>'.$langs->trans('Author').'</th>';
+print '<th class="right">'.$langs->trans('MMIInventorySheetImports').'</th><th class="right">'.$langs->trans('MMIInventorySheetCounts').'</th><th></th></tr>';
+foreach ($list as $s) {
+	$scope = array();
+	if ($s->filter_text) {
+		$scope[] = '« '.dol_escape_htmltag($s->filter_text).' »';
+	}
+	if ($s->fk_categorie) {
+		require_once DOL_DOCUMENT_ROOT.'/categories/class/categorie.class.php';
+		$cat = new Categorie($db);
+		$scope[] = $cat->fetch($s->fk_categorie) > 0 ? dol_escape_htmltag($cat->label) : '#'.((int) $s->fk_categorie);
+	}
+	if ($s->only_uncounted) {
+		$scope[] = $langs->trans('MMIInventorySheetOnlyUncountedShort');
+	}
+	print '<tr class="oddeven"><td><b>'.dol_escape_htmltag($s->code).'</b></td><td>'.dol_escape_htmltag((string) $s->label).'</td>';
+	print '<td>'.(count($scope) ? implode(', ', $scope) : $langs->trans('All')).'</td><td>'.dol_escape_htmltag((string) $s->author).'<br><span class="opacitymedium">'.dol_print_date($db->jdate($s->datec), 'dayhour').'</span></td>';
+	print '<td class="right">'.((int) $s->nb_import).($s->date_last_import ? '<br><span class="opacitymedium">'.dol_print_date($db->jdate($s->date_last_import), 'dayhour').'</span>' : '').'</td>';
+	print '<td class="right">'.$s->nb_counts.' / '.$s->nb_lines.' '.$langs->trans('MMIInventoryLines').'</td>';
+	print '<td class="right"><a class="butAction" href="'.$_SERVER['PHP_SELF'].'?id='.$inv->id.'&action=sheet&num='.((int) $s->num).'">'.$langs->trans($s->nb_import ? 'MMIInventorySheetDownloadFilled' : 'MMIInventorySheetDownload').'</a></td></tr>';
+}
+if (!count($list)) {
+	print '<tr><td colspan="7"><span class="opacitymedium">'.$langs->trans('MMIInventorySheetNone').'</span></td></tr>';
+}
+print '</table></div>';
+if ($inv->state === MMIInventory::STATE_COUNTING) {
+	$form = new Form($db);
+	print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'?id='.$inv->id.'">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="action" value="createsheet">';
+	print '<table class="border centpercent">';
+	print '<tr><td class="titlefield">'.$langs->trans('Label').'</td><td><input type="text" name="sheet_label" class="minwidth300" placeholder="'.dol_escape_htmltag($langs->trans('MMIInventorySheetLabelHelp')).'"></td></tr>';
+	print '<tr><td>'.$langs->trans('MMIInventorySheetFilter').'</td><td><input type="text" name="sheet_filter" class="minwidth200"></td></tr>';
+	print '<tr><td>'.$langs->trans('Category').'</td><td>'.$form->select_all_categories('product', '', 'sheet_categ', 64, 0, 0, 0, 'minwidth200').'</td></tr>';
+	print '<tr><td>'.$langs->trans('MMIInventorySheetOnlyUncounted').'</td><td><input type="checkbox" name="sheet_uncounted" value="1"></td></tr>';
+	print '<tr><td>'.$langs->trans('MMIInventorySheetKnownLots').'</td><td><input type="checkbox" name="sheet_knownlots" value="1" checked> <span class="opacitymedium">'.$langs->trans('MMIInventorySheetKnownLotsHelp').'</span></td></tr>';
+	print '</table>';
+	print '<div class="center"><input type="submit" class="button" value="'.$langs->trans('MMIInventorySheetCreate').'"></div>';
+	print '</form>';
+}
+print '<br>';
+
+// ── Import d'un fichier (feuille remplie, ou CSV libre) ──────────────────────
+print load_fiche_titre($langs->trans('MMIInventoryImportTitle'), '', '');
 print '<div class="opacitymedium">'.$langs->trans('MMIInventoryImportHelp').'</div><br>';
 
 if ($inv->state !== MMIInventory::STATE_COUNTING) {
@@ -153,6 +248,12 @@ if (is_array($entries)) {
 	print '<div class="info">'.$langs->trans('MMIInventoryImportSummary', $summary['total'], $summary['applied'], $summary['created'], $summary['rejected']);
 	if ($summary['warnings']) {
 		print '<br>'.img_warning().' '.$langs->trans('MMIInventoryImportSummaryWarnings', $summary['warnings']);
+	}
+	if (!empty($imp) && $imp->sheetNum) {
+		print '<br><b>'.$langs->trans('MMIInventorySheetImportInfo', $imp->sheetCode, $summary['skipped']).'</b>';
+		if ($imp->replaced && $action === 'dryrun') {
+			print '<br>'.img_warning().' '.$langs->trans('MMIInventorySheetReplaceInfo', $imp->replaced);
+		}
 	}
 	print '</div>';
 

@@ -27,6 +27,7 @@
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/date.lib.php';
 require_once __DIR__.'/mmiinventory.class.php';
+require_once __DIR__.'/mmiinventory_sheet.class.php';
 
 /**
  * Import CSV des comptages.
@@ -36,6 +37,7 @@ class MMIInventoryImport
 	const APPLIED = 'appliquee';
 	const CREATED = 'creee';
 	const REJECTED = 'rejetee';
+	const SKIPPED = 'vide';		// feuille de comptage : quantité laissée vide = ligne non comptée
 
 	/** @var MMIInventory */
 	public $inv;
@@ -46,6 +48,14 @@ class MMIInventoryImport
 	public $map = array();
 	/** @var string[] Intitulés lus */
 	public $headers = array();
+	/** @var int Feuille de comptage importée (0 : import libre) */
+	public $sheetNum = 0;
+	/** @var string Code de la feuille */
+	public $sheetCode = '';
+	/** @var string Motif de refus de la feuille (fichier entier) */
+	public $sheetError = '';
+	/** @var int Saisies actives du précédent import de la feuille, remplacées à l'application */
+	public $replaced = 0;
 
 	/** @var array Caches */
 	protected $productCache = array();
@@ -227,6 +237,14 @@ class MMIInventoryImport
 	{
 		$inv = $this->inv;
 		$out = array();
+		if (!$this->detectSheet($rows)) {
+			foreach ($rows as $row) {
+				$out[] = array('num' => $row['num'], 'status' => self::REJECTED, 'reason' => $this->sheetError, 'warnings' => array(),
+					'ref' => '', 'batch_input' => $this->val($row['cols'], 'batch'), 'qty' => null, 'ddm' => '', 'count_ts' => null,
+					'fk_product' => 0, 'batch' => null, 'lineid' => 0, 'create' => null);
+			}
+			return $out;
+		}
 		$planned = array();	// clé de ligne => array('ddm' => DDM portée par la ligne à créer)
 		$now = dol_now();
 		foreach ($rows as $row) {
@@ -236,6 +254,12 @@ class MMIInventoryImport
 				'batch_input' => $this->val($cols, 'batch'), 'qty' => null, 'ddm' => '', 'count_ts' => null,
 				'fk_product' => 0, 'batch' => null, 'lineid' => 0, 'create' => null);
 
+			if ($this->sheetNum && $this->val($cols, 'qty') === '') {
+				$e['status'] = self::SKIPPED;
+				$e['reason'] = 'Non comptée (quantité vide)';
+				$out[] = $e;
+				continue;
+			}
 			$q = MMIInventoryRules::parseQty($this->val($cols, 'qty'));
 			if ($q['error'] !== '') {
 				$e['reason'] = ucfirst($q['error']);
@@ -318,7 +342,28 @@ class MMIInventoryImport
 			}
 
 			$key = MMIInventoryRules::lineKey($e['fk_product'], $batch);
-			$lineid = $inv->findLine($e['fk_product'], $batch);
+			// Feuille de comptage : la ligne est désignée par son identifiant (jamais par sa position).
+			$lineCol = $this->val($cols, 'line');
+			$forced = 0;
+			if ($lineCol !== '') {
+				$fl = ctype_digit($lineCol) ? $inv->getLine((int) $lineCol) : null;
+				if (!$fl) {
+					$e['reason'] = 'Ligne n° '.$lineCol.' inconnue dans cet inventaire';
+					$out[] = $e;
+					continue;
+				}
+				if ((int) $fl->fk_product !== (int) $e['fk_product']) {
+					$e['reason'] = 'La ligne n° '.$lineCol.' est le produit '.$fl->product_ref.' : ne pas changer la référence d\'une ligne existante, ajouter une ligne en bas de la feuille';
+					$out[] = $e;
+					continue;
+				}
+				if (MMIInventoryRules::normalizeBatch((string) $fl->batch) === MMIInventoryRules::normalizeBatch((string) $batch)) {
+					$forced = (int) $fl->id;
+				} else {
+					$e['warnings'][] = 'Lot modifié sur la ligne n° '.$lineCol.' (était « '.$fl->batch.' ») : traité comme un lot ajouté';
+				}
+			}
+			$lineid = $forced ? $forced : $inv->findLine($e['fk_product'], $batch);
 			if ($lineid > 0) {
 				$line = $inv->getLine($lineid);
 				if ($line->state === MMIInventory::LINE_DONE) {
@@ -422,6 +467,52 @@ class MMIInventoryImport
 	}
 
 	/**
+	 * Reconnaît une feuille de comptage (colonne « feuille ») : une seule feuille par fichier, de cet
+	 * inventaire, connue. Les lignes ajoutées en bas sans code de feuille lui sont rattachées.
+	 * Sans colonne « feuille » (ou toute vide) : import libre, comme avant.
+	 *
+	 * @param  array $rows Lignes (parseCsv)
+	 * @return bool        false si le fichier est refusé (motif dans sheetError)
+	 */
+	public function detectSheet($rows)
+	{
+		$this->sheetNum = 0;
+		$this->sheetCode = '';
+		$this->sheetError = '';
+		$this->replaced = 0;
+		if (!isset($this->map['sheet'])) {
+			return true;
+		}
+		$codes = array();
+		foreach ($rows as $row) {
+			$c = strtoupper($this->val($row['cols'], 'sheet'));
+			if ($c !== '') {
+				$codes[$c] = 1;
+			}
+		}
+		if (!count($codes)) {
+			return true;
+		}
+		if (count($codes) > 1) {
+			$this->sheetError = 'Plusieurs feuilles dans un même fichier ('.implode(', ', array_keys($codes)).') : importer chaque feuille à part';
+			return false;
+		}
+		$sh = new MMIInventorySheet($this->inv);
+		$code = key($codes);
+		$num = $sh->numFromCode($code);
+		$sheet = $num ? $sh->fetch($num) : null;
+		if (!$sheet) {
+			$this->sheetError = 'Feuille « '.$code.' » inconnue dans l\'inventaire '.$this->inv->ref.' (feuille d\'un autre inventaire ?)';
+			return false;
+		}
+		$this->sheetNum = $num;
+		$this->sheetCode = $sheet->code;
+		$o = $this->db->fetch_object($this->db->query("SELECT COUNT(*) as n FROM ".$this->db->prefix()."mmiinventory_count WHERE fk_inventory = ".((int) $this->inv->id)." AND cancelled = 0 AND import_ref LIKE '".$this->db->escape($this->db->escapeforlike($sheet->code)).":%'"));
+		$this->replaced = $o ? (int) $o->n : 0;
+		return true;
+	}
+
+	/**
 	 * Résumé d'une analyse.
 	 *
 	 * @param  array $entries Analyse
@@ -429,9 +520,11 @@ class MMIInventoryImport
 	 */
 	public static function summary($entries)
 	{
-		$s = array('total' => count($entries), 'applied' => 0, 'created' => 0, 'rejected' => 0, 'warnings' => 0);
+		$s = array('total' => count($entries), 'applied' => 0, 'created' => 0, 'rejected' => 0, 'warnings' => 0, 'skipped' => 0);
 		foreach ($entries as $e) {
-			if ($e['status'] === self::APPLIED) {
+			if ($e['status'] === self::SKIPPED) {
+				$s['skipped']++;
+			} elseif ($e['status'] === self::APPLIED) {
 				$s['applied']++;
 			} elseif ($e['status'] === self::CREATED) {
 				$s['created']++;
@@ -465,8 +558,23 @@ class MMIInventoryImport
 		$created = array();
 		$touched = array();
 		$n = 0;
+		if ($this->sheetNum) {
+			// Feuille réimportée : les saisies de son précédent import sont remplacées (annulées, tracées).
+			$p = $this->db->prefix();
+			$like = "import_ref LIKE '".$this->db->escape($this->db->escapeforlike($this->sheetCode)).":%'";
+			$res = $this->db->query("SELECT DISTINCT fk_inventorydet FROM ".$p."mmiinventory_count WHERE fk_inventory = ".((int) $inv->id)." AND cancelled = 0 AND ".$like);
+			while ($res && ($o = $this->db->fetch_object($res))) {
+				$touched[(int) $o->fk_inventorydet] = 1;
+			}
+			if (!$this->db->query("UPDATE ".$p."mmiinventory_count SET cancelled = 1, date_cancel = '".$this->db->idate(dol_now())."', fk_user_cancel = ".((int) $user->id)." WHERE fk_inventory = ".((int) $inv->id)." AND cancelled = 0 AND ".$like)) {
+				$this->error = $this->db->lasterror();
+				$this->db->rollback();
+				return -1;
+			}
+			$importRef = $this->sheetCode;
+		}
 		foreach ($entries as $e) {
-			if ($e['status'] === self::REJECTED) {
+			if (!in_array($e['status'], array(self::APPLIED, self::CREATED), true)) {
 				continue;
 			}
 			$lineid = $e['lineid'];
@@ -507,6 +615,10 @@ class MMIInventoryImport
 				$this->db->rollback();
 				return -1;
 			}
+		}
+		if ($this->sheetNum) {
+			$sh = new MMIInventorySheet($inv);
+			$sh->markImported($user, $this->sheetNum);
 		}
 		$this->db->commit();
 		return $n;
