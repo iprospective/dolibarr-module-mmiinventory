@@ -122,7 +122,7 @@ $by = array();
 foreach ($inv->historyByUser() as $u) {
 	$by[$u->login] = $u;
 }
-check('par personne : ' . $user->login . ' 2 actives + 1 annulée, ' . $user2->login . ' 2 actives', (int) $by[$user->login]->active == 2 && (int) $by[$user->login]->cancelled == 1 && (int) $by[$user2->login]->active == 2 && (int) $by[$user2->login]->cancelled == 0);
+check('par personne : ' . $user->login . ' 1 active + 1 annulée, ' . $user2->login . ' 2 actives', (int) $by[$user->login]->active == 1 && (int) $by[$user->login]->cancelled == 1 && (int) $by[$user2->login]->active == 2 && (int) $by[$user2->login]->cancelled == 0);
 check('par personne : quantité des saisies actives', (float) $by[$user2->login]->qty == 14 && (float) $by[$user->login]->qty == 1);
 $cs = $inv->lineCountStats();
 check('par ligne : H1 comptée 1 fois (+1 annulée), H2 comptée 2 fois', $cs[$H1]['active'] == 1 && $cs[$H1]['cancelled'] == 1 && $cs[$H2]['active'] == 2);
