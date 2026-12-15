@@ -140,7 +140,13 @@ class MMIInventoryCounting
 			);
 		}
 		if (!empty($prod->tobatch)) {
-			$res = $this->db->query("SELECT rowid, batch, DATE(sellby) as ddm FROM ".$p."product_lot WHERE fk_product = ".((int) $fk_product)." AND entity IN (".getEntity('productlot').") ORDER BY sellby, batch");
+			// Lots connus hors liste encore susceptibles d'être en rayon : DDM pas dépassée de plus que le
+			// délai de sortie automatique de mmiproductdluo (90 j) ; sinon tout l'historique du produit
+			// s'affiche et noie les lots en stock. Un lot plus ancien se saisit comme « nouveau lot » : il
+			// est retrouvé par son numéro et rattaché à sa fiche (jamais de doublon).
+			$ref = $this->inv->date_ref ? $this->inv->date_ref : dol_now();
+			$since = $ref - getDolGlobalInt('MMIPRODUCTDLUO_PERIME_ALLONGE', 90) * 86400;
+			$res = $this->db->query("SELECT rowid, batch, DATE(sellby) as ddm FROM ".$p."product_lot WHERE fk_product = ".((int) $fk_product)." AND entity IN (".getEntity('productlot').") AND sellby IS NOT NULL AND sellby >= '".$this->db->idate($since)."' ORDER BY sellby, batch");
 			while ($res && ($o = $this->db->fetch_object($res))) {
 				if (isset($inList[MMIInventoryRules::normalizeBatch((string) $o->batch)])) {
 					continue;
