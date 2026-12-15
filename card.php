@@ -176,7 +176,15 @@ foreach (array('photo', 'comptage', 'import') as $o) {
 	}
 }
 print '</table>';
+if ($stats['total'] > 0) {
+	print '<div class="margintoponly"><a class="butAction" href="'.dol_buildpath('/mmiinventory/lines.php', 1).'?id='.$inv->id.'">'.$langs->trans('MMIInventorySeeLines', $stats['total']).'</a></div>';
+}
 print '</div></div><div class="clearboth"></div>';
+if ($inv->state === MMIInventory::STATE_DRAFT) {
+	print '<div class="warning">'.$langs->trans('MMIInventoryLinesDraft').'</div>';
+} elseif ($inv->blind) {
+	print '<div class="info">'.$langs->trans('MMIInventoryCardBlind').'</div>';
+}
 
 print '<div class="tabsAction">';
 $tok = '&token='.newToken();

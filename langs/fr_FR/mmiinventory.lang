@@ -207,3 +207,41 @@ MMIInventorySheetNotFound = Feuille introuvable
 MMIInventorySheetImportInfo = Feuille %s : %s ligne(s) laissée(s) vide(s) (non comptées).
 MMIInventorySheetReplaceInfo = Cette feuille a déjà été importée : ses %s saisie(s) précédente(s) seront remplacées (annulées, tracées) par ce fichier.
 MMIInventoryImportTitle = Importer un fichier (feuille remplie ou CSV libre)
+
+#
+# Lignes et historique
+#
+MMIInventoryTabLines = Lignes
+MMIInventoryTabHistory = Historique
+MMIInventorySeeLines = Voir les %s lignes (stock attendu, compté)
+MMIInventoryLinesDraft = Inventaire en brouillon : aucune ligne tant que la photo du stock n'est pas prise (bouton « Démarrer (photo du stock) » sur la fiche).
+MMIInventoryCardBlind = Comptage aveugle : le stock attendu est caché aux compteurs (écran de comptage, feuilles). Les contrôleurs le voient dans l'onglet « Lignes ».
+MMIInventoryLinesBlindControl = Comptage aveugle : le stock attendu est caché aux compteurs ; il est affiché ici parce que vous avez le droit « contrôler ».
+MMIInventoryLinesBlindCounter = Comptage aveugle : le stock attendu n'est visible que des contrôleurs.
+MMIInventoryLinesSearch = Référence, libellé ou lot
+MMIInventoryLinesMulti = Comptées plusieurs fois
+MMIInventoryLinesSummary = %s ligne(s) affichée(s) sur %s ; %s comptée(s).
+MMIInventoryExpected = Stock attendu
+MMIInventoryCountsNb = Comptages
+MMIInventoryCounters = Compteurs
+MMIInventoryCancelledShort = annulé(s)
+MMIInventoryHistoryByUser = Saisies par personne
+MMIInventoryHistoryActive = Actives
+MMIInventoryHistoryActiveOne = Active
+MMIInventoryHistoryCancelled = Annulées
+MMIInventoryHistoryFirst = Première saisie
+MMIInventoryHistoryLast = Dernière saisie
+MMIInventoryHistoryNone = Aucune saisie pour l'instant.
+MMIInventoryHistoryEntries = Toutes les saisies (la plus récente d'abord)
+MMIInventoryHistoryAllUsers = Toutes les personnes
+MMIInventoryHistoryAllSources = Toutes les origines
+MMIInventoryHistoryAllEntries = Actives et annulées
+MMIInventoryHistoryAllLines = toutes les lignes
+MMIInventorySourceScreen = Écran
+MMIInventorySourceSheet = Feuilles de comptage
+MMIInventorySourceImport = Import de fichier libre
+MMIInventoryHistoryEnteredAt = Saisie le
+MMIInventoryHistoryCountedAt = Compté le
+MMIInventoryHistorySource = Origine
+MMIInventoryHistoryCancelledBy = Annulée par %s le %s
+MMIInventoryHistoryLimit = Affichage limité aux %s saisies les plus récentes : filtrer pour voir les autres.
