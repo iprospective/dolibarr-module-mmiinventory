@@ -36,6 +36,10 @@ function mmiinventory_prepare_head($inv)
 	$head[$h][1] = $langs->trans('MMIInventoryTabCard');
 	$head[$h][2] = 'card';
 	$h++;
+	$head[$h][0] = dol_buildpath('/mmiinventory/lines.php', 1).'?id='.$inv->id;
+	$head[$h][1] = $langs->trans('MMIInventoryTabLines');
+	$head[$h][2] = 'lines';
+	$h++;
 	$head[$h][0] = dol_buildpath('/mmiinventory/count.php', 1).'?id='.$inv->id;
 	$head[$h][1] = $langs->trans('MMIInventoryTabCount');
 	$head[$h][2] = 'count';
@@ -49,6 +53,10 @@ function mmiinventory_prepare_head($inv)
 	$head[$h][0] = dol_buildpath('/mmiinventory/control.php', 1).'?id='.$inv->id;
 	$head[$h][1] = $langs->trans('MMIInventoryTabControl');
 	$head[$h][2] = 'control';
+	$h++;
+	$head[$h][0] = dol_buildpath('/mmiinventory/history.php', 1).'?id='.$inv->id;
+	$head[$h][1] = $langs->trans('MMIInventoryTabHistory');
+	$head[$h][2] = 'history';
 	$h++;
 	$head[$h][0] = dol_buildpath('/mmiinventory/report.php', 1).'?id='.$inv->id;
 	$head[$h][1] = $langs->trans('MMIInventoryTabReport');

@@ -184,6 +184,7 @@ class MMIInventory
 		$inv->fk_warehouse = (int) $fk_warehouse;
 		$inv->status = Inventory::STATUS_DRAFT;
 		$inv->entity = $conf->entity;
+		$inv->date_creation = $now;	// sinon la colonne du cœur reste vide (liste des inventaires du cœur)
 		$id = $inv->create($user);
 		if ($id <= 0) {
 			$this->error = $inv->error ? $inv->error : implode(', ', $inv->errors);
@@ -1120,6 +1121,119 @@ class MMIInventory
 			return '';
 		}
 		return substr($ddm, 8, 2).'/'.substr($ddm, 5, 2).'/'.substr($ddm, 0, 4);
+	}
+
+	/**
+	 * Comptages par ligne : nombre de saisies actives et annulées, compteurs, dernière saisie.
+	 *
+	 * @return array lineid => array('active' => n, 'cancelled' => n, 'users' => 'login, login', 'last' => timestamp|null)
+	 */
+	public function lineCountStats()
+	{
+		$p = $this->db->prefix();
+		$out = array();
+		$sql = "SELECT c.fk_inventorydet, SUM(c.cancelled = 0) as active, SUM(c.cancelled = 1) as cancelled,";
+		$sql .= " GROUP_CONCAT(DISTINCT u.login ORDER BY u.login SEPARATOR ', ') as users, MAX(c.date_count) as last";
+		$sql .= " FROM ".$p."mmiinventory_count as c LEFT JOIN ".$p."user as u ON u.rowid = c.fk_user_author";
+		$sql .= " WHERE c.fk_inventory = ".((int) $this->id)." GROUP BY c.fk_inventorydet";
+		$res = $this->db->query($sql);
+		while ($res && ($o = $this->db->fetch_object($res))) {
+			$out[(int) $o->fk_inventorydet] = array('active' => (int) $o->active, 'cancelled' => (int) $o->cancelled,
+				'users' => (string) $o->users, 'last' => $o->last ? $this->db->jdate($o->last) : null);
+		}
+		return $out;
+	}
+
+	/**
+	 * Origine lisible d'une saisie : écran, scan, feuille de comptage (code), import de fichier.
+	 *
+	 * @param  string $source     ecran | scan | import
+	 * @param  string $import_ref Référence d'import (« <réf>-F01:12 » pour une feuille, « fichier:ligne » sinon)
+	 * @return string
+	 */
+	public static function sourceLabel($source, $import_ref)
+	{
+		if ($source === 'import' && preg_match('/^([^:]+-F\d+):(\d+)$/', (string) $import_ref, $m)) {
+			return 'Feuille '.substr($m[1], strrpos($m[1], '-') + 1).' (ligne '.$m[2].')';
+		}
+		if ($source === 'import') {
+			return 'Import '.(string) $import_ref;
+		}
+		return $source === 'scan' ? 'Écran (scan)' : 'Écran';
+	}
+
+	/**
+	 * Historique des saisies de l'inventaire, la plus récente d'abord (chapitre 53 § 1 : chaque saisie
+	 * est tracée, une annulation ne l'efface pas).
+	 *
+	 * @param  array $filters user (id), q (référence, libellé ou lot), source (ecran | import | feuille),
+	 *                        lineid, cancelled ('' tout, '0' actives, '1' annulées)
+	 * @param  int   $limit   Nombre maximal de saisies
+	 * @return array          Objets saisie (+ product_ref, product_label, batch, login, cancel_login, origin_label)
+	 */
+	public function getHistory($filters = array(), $limit = 2000)
+	{
+		$p = $this->db->prefix();
+		$sql = "SELECT c.*, l.fk_product, l.batch, pr.ref as product_ref, pr.label as product_label, u.login, uc.login as cancel_login";
+		$sql .= " FROM ".$p."mmiinventory_count as c";
+		$sql .= " INNER JOIN ".$p."mmiinventory_line as l ON l.fk_inventorydet = c.fk_inventorydet";
+		$sql .= " INNER JOIN ".$p."product as pr ON pr.rowid = l.fk_product";
+		$sql .= " LEFT JOIN ".$p."user as u ON u.rowid = c.fk_user_author";
+		$sql .= " LEFT JOIN ".$p."user as uc ON uc.rowid = c.fk_user_cancel";
+		$sql .= " WHERE c.fk_inventory = ".((int) $this->id);
+		if (!empty($filters['user'])) {
+			$sql .= " AND c.fk_user_author = ".((int) $filters['user']);
+		}
+		if (!empty($filters['lineid'])) {
+			$sql .= " AND c.fk_inventorydet = ".((int) $filters['lineid']);
+		}
+		if (isset($filters['q']) && trim($filters['q']) !== '') {
+			$q = $this->db->escape($this->db->escapeforlike(trim($filters['q'])));
+			$sql .= " AND (pr.ref LIKE '%".$q."%' OR pr.label LIKE '%".$q."%' OR l.batch LIKE '%".$q."%')";
+		}
+		if (!empty($filters['source'])) {
+			if ($filters['source'] === 'feuille') {
+				$sql .= " AND c.source = 'import' AND c.import_ref LIKE '%-F%:%'";
+			} elseif ($filters['source'] === 'import') {
+				$sql .= " AND c.source = 'import' AND c.import_ref NOT LIKE '%-F%:%'";
+			} else {
+				$sql .= " AND c.source IN ('ecran', 'scan')";
+			}
+		}
+		if (isset($filters['cancelled']) && $filters['cancelled'] !== '') {
+			$sql .= " AND c.cancelled = ".((int) $filters['cancelled'] ? 1 : 0);
+		}
+		$sql .= " ORDER BY c.datec DESC, c.rowid DESC".$this->db->plimit((int) $limit);
+		$out = array();
+		$res = $this->db->query($sql);
+		while ($res && ($o = $this->db->fetch_object($res))) {
+			$o->origin_label = self::sourceLabel($o->source, $o->import_ref);
+			$out[] = $o;
+		}
+		return $out;
+	}
+
+	/**
+	 * Récapitulatif des saisies par personne.
+	 *
+	 * @return array Objets (fk_user, login, active, cancelled, lines, qty, first, last)
+	 */
+	public function historyByUser()
+	{
+		$p = $this->db->prefix();
+		$sql = "SELECT c.fk_user_author as fk_user, u.login, SUM(c.cancelled = 0) as active, SUM(c.cancelled = 1) as cancelled,";
+		$sql .= " COUNT(DISTINCT CASE WHEN c.cancelled = 0 THEN c.fk_inventorydet END) as nlines, SUM(CASE WHEN c.cancelled = 0 THEN c.qty ELSE 0 END) as qty,";
+		$sql .= " MIN(c.datec) as first, MAX(c.datec) as last";
+		$sql .= " FROM ".$p."mmiinventory_count as c LEFT JOIN ".$p."user as u ON u.rowid = c.fk_user_author";
+		$sql .= " WHERE c.fk_inventory = ".((int) $this->id)." GROUP BY c.fk_user_author, u.login ORDER BY u.login";
+		$out = array();
+		$res = $this->db->query($sql);
+		while ($res && ($o = $this->db->fetch_object($res))) {
+			$o->first = $this->db->jdate($o->first);
+			$o->last = $this->db->jdate($o->last);
+			$out[] = $o;
+		}
+		return $out;
 	}
 
 	/**

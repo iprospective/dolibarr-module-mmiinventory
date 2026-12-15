@@ -108,6 +108,8 @@ mvt($PA, $whid, 3, 'Z0', '2027-01-31', $before);
 mvt($PA, $whid, -3, 'Z0', '', $before + 60);		// lot connu à stock 0 : absent de la photo
 mvt($PB, $whid, 2, 'AUTRE1', '2027-08-31', $before);	// lot d'un autre produit
 mvt($PN, $whid, 5, '', '', $before);
+mvt($PA, $whid, 1, 'VIEUX', date('Y-m-d', dol_now() - 400 * 86400), $before);
+mvt($PA, $whid, -1, 'VIEUX', '', $before + 60);	// lot connu ancien (DDM dépassée depuis plus d'un an), stock 0
 
 $inv = new MMIInventory($db);
 $invid = $inv->create($user, 'Comptage RM4112', $whid, array('uncounted_mode' => 'zero'));
@@ -138,6 +140,7 @@ check('vue : lots de la photo S1 et S2 avec leur ligne', isset($byBatch['S1'], $
 check('vue : lot connu à stock 0 (Z0) proposé hors liste, avec la DDM de sa fiche', isset($byBatch['Z0']) && $byBatch['Z0']['lineid'] === 0 && $byBatch['Z0']['ddm_fiche'] === '2027-01-31');
 check('vue : lots triés par DDM (Z0, S1, S2)', array_column($v['rows'], 'batch') === array('Z0', 'S1', 'S2'), implode(',', array_column($v['rows'], 'batch')));
 check('vue : théorique affiché hors comptage aveugle', $byBatch['S1']['qty_theo'] == 10);
+check('vue : lot connu trop ancien (DDM dépassée de plus de 90 jours) non proposé', !isset($byBatch['VIEUX']));
 $lineS1 = $byBatch['S1']['lineid'];
 $lineS2 = $byBatch['S2']['lineid'];
 
@@ -168,6 +171,12 @@ check('… avec le numéro exact de la fiche, théorique 0, DDM de la fiche', $l
 check('… sans doublon de fiche lot', q1("SELECT COUNT(*) as n FROM ".MAIN_DB_PREFIX."product_lot WHERE fk_product = ".((int) $PA))->n == $nbLots);
 $r = $cnt->save($user, array('fk_product' => $PA, 'batch' => 'Z0', 'qty' => '1'));
 check('nouvelle saisie du même lot par produit + lot : même ligne (3)', $r['status'] === 'ok' && $r['lineid'] == $l->id && (float) $inv->getLine($l->id)->qty_counted == 3);
+
+$nbLots = q1("SELECT COUNT(*) as n FROM ".MAIN_DB_PREFIX."product_lot WHERE fk_product = ".((int) $PA))->n;
+$r = $cnt->save($user, array('fk_product' => $PA, 'batch' => 'vieux', 'qty' => '1'));
+$l = $r['lineid'] ? $inv->getLine($r['lineid']) : null;
+check('lot ancien tapé comme nouveau lot : rattaché à sa fiche (numéro exact), sans doublon', $r['status'] === 'ok' && $l && $l->batch === 'VIEUX' && (int) $l->fk_product_lot > 0
+	&& q1("SELECT COUNT(*) as n FROM ".MAIN_DB_PREFIX."product_lot WHERE fk_product = ".((int) $PA))->n == $nbLots, $r['message']);
 
 // ── Nouveau lot ──────────────────────────────────────────────────────────────
 $r = $cnt->save($user, array('fk_product' => $PA, 'batch' => 'NEW1', 'qty' => '2', 'ddm' => ''));

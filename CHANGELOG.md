@@ -2,6 +2,18 @@
 
 Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
 
+## Non publié — branche `4112-lignes-historique` (2026-12) — lignes et historique
+- Onglet **Lignes** : tous les lots de l'inventaire avec stock attendu, compté, écart, nombre de
+  comptages (et d'annulations), compteurs, état, origine, péremption ; filtres texte, état, « comptées
+  plusieurs fois ». En comptage aveugle, le stock attendu n'est montré qu'aux contrôleurs.
+- Onglet **Historique** : chaque saisie (saisie quand, par qui, lot, DDM, quantité, origine écran / scan /
+  feuille Fxx et sa ligne / import, compté quand, annulée par qui et quand), récapitulatif par personne,
+  filtres personne, origine, ligne, texte, actives / annulées.
+- Fiche : lien vers les lignes, explication du brouillon (aucune ligne avant la photo) et du comptage aveugle.
+- Correctif : date de création renseignée dans la table d'inventaire du cœur.
+- Documentation (README) mise à jour : mise en service et droits, deux modes de comptage, feuilles,
+  recomptage, péremption, historique, tests.
+
 ## Non publié — branche `4112-feuilles-de-comptage` (2026-12) — second mode de comptage
 - **Feuilles de comptage** (tableurs), à côté de l'écran : numérotées par inventaire (`<réf>-F01`…),
   périmètre (référence ou libellé, catégorie, non comptées seulement), export CSV avec une ligne par

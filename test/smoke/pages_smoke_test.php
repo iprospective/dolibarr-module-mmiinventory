@@ -49,6 +49,13 @@ $scenarios = array(
 	// Feuilles de comptage
 	'import_sheets' => array('import.php', 'comptage', 'GET', array('id' => '@id'), 'name="sheet_label"'),
 	'sheet_download' => array('import.php', 'comptage', 'GET', array('id' => '@id', 'action' => 'sheet', 'num' => '@sheet'), 'feuille;ligne;ref'),
+	// Lignes et historique
+	'lines' => array('lines.php', 'comptage', 'GET', array('id' => '@id'), 'id="mmiinv-lines"'),
+	'lines_filter' => array('lines.php', 'comptage', 'GET', array('id' => '@id', 'q' => 'S1', 'state' => 'compte'), 'S1'),
+	'lines_draft' => array('lines.php', 'brouillon', 'GET', array('id' => '@id'), 'class="warning"'),
+	'history' => array('history.php', 'comptage', 'GET', array('id' => '@id'), 'id="mmiinv-history"'),
+	'history_filter' => array('history.php', 'comptage', 'GET', array('id' => '@id', 'source' => 'import', 'cancelled' => '0'), 'smoke.csv'),
+	'card_seelines' => array('card.php', 'comptage', 'GET', array('id' => '@id'), '/mmiinventory/lines.php'),
 	'ajax_newlot_noddm' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 'NEUF9', 'qty' => '1', 'token' => 'tok'), 'DDM obligatoire'),
 );
 

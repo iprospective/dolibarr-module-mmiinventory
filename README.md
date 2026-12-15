@@ -5,7 +5,9 @@ Module Dolibarr (éditeur **iProspective / Mathieu Moulin**, GPL v3) d'inventair
 étant une donnée de premier rang du comptage.
 
 - **Famille** : products · **Numéro** : 437828 · **Dolibarr** : 19, puis 24 (D073) · **PHP** : ≥ 7.4
-- **Dépend de** : `modMMICommon`, `modMMIProduct`, `modStock`, `modProductBatch`
+- **Version déclarée** : `development` (en cours de développement)
+- **Dépend de** : `modMMICommon`, `modMMIProduct`, `modStock`, `modProductBatch` ; lit les paliers de
+  péremption de `mmiproductdluo` s'il est installé
 - **Spécification** : CDC dolibarr, chapitres 50 à 53 (RM4030) ; développement RM4112.
 
 ## Principes (non négociables du CDC)
@@ -14,33 +16,96 @@ Module Dolibarr (éditeur **iProspective / Mathieu Moulin**, GPL v3) d'inventair
 2. Une seule source de vérité pour la DDM : la fiche lot native (`Productlot`), jamais écrite en SQL direct.
 3. On vend pendant l'inventaire : écart = compté − (théorique à l'instant de référence + mouvements
    du lot entre cet instant et le comptage) (D064).
-4. Rien d'invisible : chaque refus, conflit ou erreur est affiché et laissé à trancher.
+4. Rien d'invisible : chaque refus, conflit ou erreur est affiché et laissé à trancher ; chaque saisie
+   est tracée, une annulation ne l'efface pas.
 5. Les mouvements passent par `MouvementStock` (triggers, synchro boutique, alertes).
 6. Les inventaires sont rangés dans `llx_inventory` / `llx_inventorydet` (D063), complétées par les
    tables du module.
 
-## Parcours (lot 1)
+## Mise en service
 
-Menu **Produits > Stock > Inventaires lots et DDM** (distinct de l'inventaire du cœur et du module ATM).
+1. Activer le module (Accueil > Configuration > Modules), ou le réactiver après une mise à jour qui
+   ajoute une table (voir le ChangeLog).
+2. **Donner les droits** aux utilisateurs : être administrateur ne suffit pas, et une activation en ligne
+   de commande n'en donne à personne. Sans le droit *Lire*, le menu n'apparaît pas.
 
-1. **Créer** l'inventaire (entrepôt, non-comptés mis à zéro ou ignorés, produits à stock nul, comptage
-   aveugle). Par défaut la photo est prise à la création : son heure est l'**instant de référence** (D064).
-2. **Photo** : une ligne par produit × entrepôt × lot en stock (négatif compris), avec la DDM de la fiche lot.
-3. **Import CSV** des comptages (onglet *Import CSV*) : passage à blanc obligatoire, compte rendu
-   appliquées / créées / rejetées avec motif, puis application. Un lot connu absent de la liste (stock 0)
-   est ajouté sur le bon produit, sans doublon de fiche lot ; un lot inconnu exige sa DDM
-   (JJ/MM/AAAA ou MM/AAAA = dernier jour du mois, D065).
-4. **Contrôle** : filtres écarts, conflits, lots ajoutés, non comptés, erreurs, alertes ; un conflit de DDM
-   se tranche (garder la DDM de la fiche, ou retenir la DDM comptée qui corrige la fiche par `Productlot`).
+| Droit | Pour qui | Permet |
+|---|---|---|
+| Lire | tous | voir les inventaires, les lignes, l'historique, le rapport |
+| Compter | compteurs | saisir à l'écran, feuilles de comptage, import |
+| Contrôler | contrôleur | trancher les conflits, remettre à recompter, passer en contrôle ; voir le stock attendu en comptage aveugle |
+| Régulariser | responsable | créer les mouvements de stock |
+| Administrer | responsable | créer, démarrer, annuler un inventaire ; paramètres |
+
+## Parcours
+
+Menu **Produits › Stock › Inventaires lots et DDM** (distinct de l'inventaire du cœur et du module ATM).
+Onglets d'un inventaire : *Fiche*, *Lignes*, *Comptage*, *Import CSV*, *Contrôle et régularisation*,
+*Historique*, *Rapport de fin*.
+
+1. **Créer** l'inventaire : entrepôt, non-comptés mis à zéro ou ignorés, produits à stock nul, comptage
+   aveugle. Par défaut la photo est prise à la création : son heure est l'**instant de référence** (D064).
+   Laissée décochée, l'inventaire reste en brouillon, **sans aucune ligne**, jusqu'au bouton
+   *Démarrer (photo du stock)*.
+2. **Photo** : une ligne par produit × entrepôt × lot en stock (négatif compris), avec la DDM de la fiche
+   lot et le **stock attendu**. L'onglet **Lignes** les liste toutes : stock attendu, compté, écart, nombre
+   de comptages, compteurs, état. En **comptage aveugle**, le stock attendu est caché aux compteurs
+   (écran, feuilles) et n'est montré qu'aux utilisateurs ayant le droit *Contrôler*.
+3. **Compter**, de deux façons qui peuvent cohabiter (une zone se compte d'une seule façon) :
+   - **à l'écran** (onglet *Comptage*) : recherche ou scan (une référence ou un code-barres exact ouvre le
+     produit), tous les lots connus du produit y compris à stock 0 et hors liste, saisie ajax par ligne,
+     DDM de la fiche pré-remplie, nouveau lot avec DDM obligatoire, confirmation pour un lot d'un autre
+     produit ou un lot proche, historique et annulation des saisies de la ligne ;
+   - **sur feuilles de comptage** (onglet *Import CSV*) : voir ci-dessous.
+   Plusieurs compteurs peuvent compter le même lot : leurs saisies s'additionnent.
+4. **Contrôle** : filtres écarts, conflits, lots ajoutés, non comptés, erreurs, alertes, péremption
+   (DDM proche, dépassée, périmée à l'instant de référence, paliers de mmiproductdluo), à recompter. Un
+   conflit de DDM se tranche (garder la DDM de la fiche, ou retenir la DDM comptée qui corrige la fiche par
+   `Productlot`). Une ligne douteuse se **remet à recompter** (motif) : ses saisies sont annulées, elle est
+   exclue de la régularisation et empêche la clôture jusqu'au recomptage ; en contrôle, seules ces lignes
+   acceptent une saisie.
 5. **Régularisation** par paquets (prévisualisation : mouvements et valeur au PMP) ; mouvements
-   `MouvementStock` datés à l'instant de référence, code `INV-<réf>`, DDM du lot ; reprise des lignes en
-   erreur ; alerte de stock négatif de mmiproduct en sourdine pendant les paquets.
-6. **Rapport de fin** : contrôles automatiques, totaux avant / après, export CSV valorisé.
+   `MouvementStock` datés à l'instant de référence, code `INV-<réf>`, DDM du lot ; fiche lot créée ou
+   complétée avant le mouvement ; reprise des lignes en erreur ; alerte de stock négatif de mmiproduct en
+   sourdine pendant les paquets.
+6. **Rapport de fin** : contrôles automatiques, totaux avant / après, export CSV valorisé, **PDF de
+   synthèse**.
 
-Format CSV : `Référence;Entrepôt;Lot;DDM;Quantité;Date comptage;confirme_autre_produit` (en-têtes reconnus
-sans accents ni casse, séparateur `;`, `,` ou tabulation, UTF-8 ou Windows-1252). La référence peut être un
-code-barres. Entrepôt, date du comptage et confirmation sont facultatifs. Plusieurs lignes du même lot
-s'additionnent.
+### Feuilles de comptage (tableur)
+
+- Une feuille par zone ou par compteur, numérotée dans l'inventaire : `<réf>-F01`, `<réf>-F02`…
+  Périmètre : référence ou libellé contient, catégorie de produits, lignes encore non comptées.
+- Export CSV (`;`, UTF-8 avec BOM) : `feuille;ligne;ref;libelle;lot;ddm;stock_attendu;qte;a_verifier`.
+  Une ligne par ligne d'inventaire, **identifiée par son identifiant** (colonne `ligne`, jamais par sa
+  position). Sont ajoutés les lots connus du produit absents de la photo et encore en rayon (DDM pas
+  dépassée de plus de `MMIPRODUCTDLUO_PERIME_ALLONGE`, 90 jours). `stock_attendu` est absent en comptage
+  aveugle ; `a_verifier` signale les lots dont il faut relever la DDM.
+- Remplissage : `qte` (vide = non comptée), `ddm` corrigée si l'étiquette diffère. Un lot ou une DDM absents
+  s'ajoutent **en bas**, colonne `ligne` vide : ils sont rattachés à la feuille à l'import.
+- **Réimport incrémental** : chaque import d'une feuille remplace les saisies du précédent import de la
+  même feuille (annulées, tracées), sans toucher aux autres feuilles ni aux saisies de l'écran. Une feuille
+  retéléchargée revient pré-remplie avec ce qu'elle a déjà apporté.
+- Refusés : feuille d'un autre inventaire, deux feuilles dans un fichier, ligne inconnue, référence changée
+  sur une ligne existante (un lot changé sur une ligne existante est traité comme un lot ajouté, avec alerte).
+
+### Import CSV libre
+
+`Référence;Entrepôt;Lot;DDM;Quantité;Date comptage;confirme_autre_produit` (en-têtes reconnus sans accents
+ni casse, séparateur `;`, `,` ou tabulation, UTF-8 ou Windows-1252). La référence peut être un code-barres.
+Entrepôt, date du comptage et confirmation sont facultatifs. Plusieurs lignes du même lot s'additionnent.
+Passage à blanc obligatoire, compte rendu appliquées / créées / rejetées avec motif, puis application.
+
+Règles communes à l'écran, aux feuilles et à l'import : lot connu absent de la liste ajouté sur le bon
+produit, sans doublon de fiche lot ; lot inconnu avec DDM obligatoire (JJ/MM/AAAA, ou MM/AAAA = dernier
+jour du mois, D065) ; DDM différente de la fiche = conflit à trancher ; produit à lots sans lot refusé.
+
+### Historique
+
+L'onglet **Historique** retrace chaque ajout à l'inventaire : saisi quand, par qui, lot, DDM, quantité,
+origine (écran, scan, feuille F01 et sa ligne, import de fichier), compté quand, et le cas échéant annulé
+par qui et quand. Récapitulatif par personne (saisies actives et annulées, lignes, quantités) ; filtres par
+personne, origine, ligne, texte, actives / annulées. Depuis l'onglet *Lignes*, le nombre de comptages d'une
+ligne mène à son historique.
 
 ## Modèle de données (D063)
 
@@ -49,24 +114,33 @@ s'additionnent.
 - `llx_mmiinventory_inventory` : marqueur, instant de référence, options, état, code des mouvements.
 - `llx_mmiinventory_line` : complément d'une ligne (lot, fiche lot, DDM photo / comptée / retenue,
   théorique, compté, mouvements entre référence et comptage, origine, état, alerte, erreur, écart, PMP, mouvement).
-- `llx_mmiinventory_count` : saisies (quantité, DDM, date, auteur, source, annulation).
+- `llx_mmiinventory_count` : saisies (quantité, DDM, date, auteur, source, référence d'import — le code de
+  la feuille pour une feuille —, annulation et son auteur).
+- `llx_mmiinventory_sheet` : feuilles de comptage (numéro, libellé, périmètre, imports).
 - Garde : hook `inventorycard` (actions refusées sur l'écran du cœur) et clés étrangères vers les tables du
   cœur (la validation du cœur, qui efface les lignes, échoue).
 
 ## Tests
 
-À lancer sur l'env de dev uniquement (transactions annulées, aucun email) :
+À lancer sur un env de dev uniquement (transactions annulées, aucun email), depuis `htdocs/custom` :
 
 ```
-php7.4 test/unit/rules_test.php                       # règles pures (DDM, lots, écart)
-php7.4 test/integration/inventory_lot1_test.php       # parcours complet sur la base de dev
-php7.4 test/smoke/pages_smoke_test.php                # rendu des écrans
+php7.4 mmiinventory/test/unit/rules_test.php                  # règles pures (DDM, lots, écart, péremption)
+php7.4 mmiinventory/test/integration/inventory_lot1_test.php  # photo, import, contrôle, régularisation
+php7.4 mmiinventory/test/integration/counting_lot2_test.php   # écran de comptage
+php7.4 mmiinventory/test/integration/control_lot3_test.php    # recomptage, péremption, PDF
+php7.4 mmiinventory/test/integration/sheets_test.php          # feuilles de comptage
+php7.4 mmiinventory/test/integration/history_test.php         # lignes et historique
+php7.4 mmiinventory/test/smoke/pages_smoke_test.php           # rendu de tous les écrans
+php7.4 mmiinventory/test/rehearsal/volume_rehearsal.php [entrepôt] [graine] [--feuilles]
+                                                              # répétition chronométrée au volume réel
 ```
 
 ## Configuration
 
 Accueil > Configuration > Modules > MMI Inventaire : traitement par défaut des non-comptés,
-produits à stock nul, comptage aveugle, taille des paquets de régularisation.
+produits à stock nul, comptage aveugle, taille des paquets de régularisation. Les seuils de péremption
+viennent de mmiproductdluo (`MMIPRODUCTDLUO_ANTIGASPI`, `_PERIME`, `_PERIME_ALLONGE`).
 
 ## Ne pas toucher
 

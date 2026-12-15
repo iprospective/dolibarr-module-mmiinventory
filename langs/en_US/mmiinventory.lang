@@ -207,3 +207,41 @@ MMIInventorySheetNotFound = Sheet not found
 MMIInventorySheetImportInfo = Sheet %s: %s line(s) left empty (not counted).
 MMIInventorySheetReplaceInfo = This sheet was already imported: its %s previous entries will be replaced (cancelled, logged) by this file.
 MMIInventoryImportTitle = Import a file (filled sheet or free CSV)
+
+#
+# Lines and history
+#
+MMIInventoryTabLines = Lines
+MMIInventoryTabHistory = History
+MMIInventorySeeLines = See the %s lines (expected stock, counted)
+MMIInventoryLinesDraft = Draft inventory: no line until the stock snapshot is taken ("Start (stock snapshot)" button on the card).
+MMIInventoryCardBlind = Blind count: expected stock is hidden from counters (counting screen, sheets). Controllers see it in the "Lines" tab.
+MMIInventoryLinesBlindControl = Blind count: expected stock is hidden from counters; it is shown here because you have the "control" permission.
+MMIInventoryLinesBlindCounter = Blind count: expected stock is visible to controllers only.
+MMIInventoryLinesSearch = Reference, label or batch
+MMIInventoryLinesMulti = Counted several times
+MMIInventoryLinesSummary = %s line(s) shown out of %s; %s counted.
+MMIInventoryExpected = Expected stock
+MMIInventoryCountsNb = Counts
+MMIInventoryCounters = Counters
+MMIInventoryCancelledShort = cancelled
+MMIInventoryHistoryByUser = Entries per person
+MMIInventoryHistoryActive = Active
+MMIInventoryHistoryActiveOne = Active
+MMIInventoryHistoryCancelled = Cancelled
+MMIInventoryHistoryFirst = First entry
+MMIInventoryHistoryLast = Last entry
+MMIInventoryHistoryNone = No entry yet.
+MMIInventoryHistoryEntries = All entries (most recent first)
+MMIInventoryHistoryAllUsers = Everyone
+MMIInventoryHistoryAllSources = All origins
+MMIInventoryHistoryAllEntries = Active and cancelled
+MMIInventoryHistoryAllLines = all lines
+MMIInventorySourceScreen = Screen
+MMIInventorySourceSheet = Counting sheets
+MMIInventorySourceImport = Free file import
+MMIInventoryHistoryEnteredAt = Entered on
+MMIInventoryHistoryCountedAt = Counted on
+MMIInventoryHistorySource = Origin
+MMIInventoryHistoryCancelledBy = Cancelled by %s on %s
+MMIInventoryHistoryLimit = Showing the %s most recent entries only: filter to see the others.
