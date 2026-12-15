@@ -46,6 +46,9 @@ $scenarios = array(
 	'control_recount' => array('control.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'recount', 'lineid' => '@line', 'motif' => 'smoke', 'token' => 'tok'), 'recompter'),
 	'count_control' => array('count.php', 'controle', 'GET', array('id' => '@id'), 'id="mmiinv-recount-only"'),
 	'report_pdf' => array('report.php', 'regularise', 'GET', array('id' => '@id', 'action' => 'pdf'), '%PDF-'),
+	// Feuilles de comptage
+	'import_sheets' => array('import.php', 'comptage', 'GET', array('id' => '@id'), 'name="sheet_label"'),
+	'sheet_download' => array('import.php', 'comptage', 'GET', array('id' => '@id', 'action' => 'sheet', 'num' => '@sheet'), 'feuille;ligne;ref'),
 	'ajax_newlot_noddm' => array('ajax/counting.php', 'comptage', 'POST', array('id' => '@id', 'action' => 'save', 'fk_product' => '@pid', 'batch' => 'NEUF9', 'qty' => '1', 'token' => 'tok'), 'DDM obligatoire'),
 );
 
@@ -171,6 +174,10 @@ if ($s[1] !== '') {
 		} elseif ($v === '@line') {
 			$ll = $inv->getLines(array('state' => 'compte'));
 			$params[$k] = count($ll) ? $ll[0]->id : 0;
+		} elseif ($v === '@sheet') {
+			require_once $moduleDir.'/class/mmiinventory_sheet.class.php';
+			$shs = new MMIInventorySheet($inv);
+			$params[$k] = $shs->create($user, 'Smoke', array());
 		} elseif ($v === '@pid') {
 			$params[$k] = $pid;
 		} elseif ($v === '@ref') {

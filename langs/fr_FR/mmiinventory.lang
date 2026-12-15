@@ -182,3 +182,28 @@ MMIInventoryDdmAlert_proche = DDM proche
 MMIInventoryDdmAlert_depassee = DDM dépassée
 MMIInventoryDdmAlert_perime = Périmé (hors vente)
 MMIInventoryExportPdf = PDF de synthèse
+
+#
+# Feuilles de comptage (tableurs)
+#
+MMIInventorySheets = Feuilles de comptage (tableur)
+MMIInventorySheetsHelp = Second mode de comptage, à côté de l'écran. Créer une feuille par zone ou par compteur, la télécharger, la remplir dans le tableur (quantité ; corriger la DDM si l'étiquette diffère ; ajouter en bas, sans numéro de ligne, les lots ou DDM absents), puis l'importer ci-dessous. Une feuille se réimporte autant de fois que nécessaire : chaque import remplace les saisies du précédent import de la même feuille, sans toucher aux autres feuilles ni aux saisies faites à l'écran. Réexportée, elle revient pré-remplie. Quantité vide = non comptée.
+MMIInventorySheet = Feuille
+MMIInventorySheetScope = Périmètre
+MMIInventorySheetImports = Imports
+MMIInventorySheetCounts = Saisies actives
+MMIInventorySheetDownload = Télécharger
+MMIInventorySheetDownloadFilled = Télécharger (pré-remplie)
+MMIInventorySheetNone = Aucune feuille pour l'instant.
+MMIInventorySheetLabelHelp = Zone ou compteur, ex. « Rayon épices — Paul »
+MMIInventorySheetFilter = Référence ou libellé contient
+MMIInventorySheetOnlyUncounted = Seulement les lignes encore non comptées
+MMIInventorySheetOnlyUncountedShort = non comptées
+MMIInventorySheetKnownLots = Ajouter les lots connus hors liste
+MMIInventorySheetKnownLotsHelp = lots des produits de la feuille absents de la photo (stock 0) : on les retrouve souvent en rayon
+MMIInventorySheetCreate = Créer la feuille
+MMIInventorySheetCreated = Feuille %s créée : la télécharger dans la liste.
+MMIInventorySheetNotFound = Feuille introuvable
+MMIInventorySheetImportInfo = Feuille %s : %s ligne(s) laissée(s) vide(s) (non comptées).
+MMIInventorySheetReplaceInfo = Cette feuille a déjà été importée : ses %s saisie(s) précédente(s) seront remplacées (annulées, tracées) par ce fichier.
+MMIInventoryImportTitle = Importer un fichier (feuille remplie ou CSV libre)

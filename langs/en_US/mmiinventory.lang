@@ -182,3 +182,28 @@ MMIInventoryDdmAlert_proche = Best-before close
 MMIInventoryDdmAlert_depassee = Best-before passed
 MMIInventoryDdmAlert_perime = Expired (not for sale)
 MMIInventoryExportPdf = Summary PDF
+
+#
+# Counting sheets (spreadsheets)
+#
+MMIInventorySheets = Counting sheets (spreadsheet)
+MMIInventorySheetsHelp = Second counting mode, next to the screen. Create one sheet per area or counter, download it, fill it in the spreadsheet (quantity; fix the best-before if the label differs; add at the bottom, without line number, missing batches or best-before dates), then import it below. A sheet can be re-imported as often as needed: each import replaces the entries of the previous import of the same sheet, without touching other sheets or screen entries. Re-exported, it comes back pre-filled. Empty quantity = not counted.
+MMIInventorySheet = Sheet
+MMIInventorySheetScope = Scope
+MMIInventorySheetImports = Imports
+MMIInventorySheetCounts = Active entries
+MMIInventorySheetDownload = Download
+MMIInventorySheetDownloadFilled = Download (pre-filled)
+MMIInventorySheetNone = No sheet yet.
+MMIInventorySheetLabelHelp = Area or counter, e.g. "Spices shelf — Paul"
+MMIInventorySheetFilter = Reference or label contains
+MMIInventorySheetOnlyUncounted = Only lines not counted yet
+MMIInventorySheetOnlyUncountedShort = not counted
+MMIInventorySheetKnownLots = Add known batches not listed
+MMIInventorySheetKnownLotsHelp = batches of the sheet's products missing from the snapshot (stock 0): they are often found on the shelf
+MMIInventorySheetCreate = Create the sheet
+MMIInventorySheetCreated = Sheet %s created: download it from the list.
+MMIInventorySheetNotFound = Sheet not found
+MMIInventorySheetImportInfo = Sheet %s: %s line(s) left empty (not counted).
+MMIInventorySheetReplaceInfo = This sheet was already imported: its %s previous entries will be replaced (cancelled, logged) by this file.
+MMIInventoryImportTitle = Import a file (filled sheet or free CSV)
