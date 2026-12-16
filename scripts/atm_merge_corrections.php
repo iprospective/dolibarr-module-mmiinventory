@@ -49,6 +49,10 @@ if (!MMIInventoryAtmMerge::available($db)) {
 	fwrite(STDERR, "Tables d'inventaire sans les colonnes du module ATM : rien à faire.\n");
 	exit(1);
 }
+if (!MMIInventoryAtmMerge::ensureTable($db)) {
+	fwrite(STDERR, 'Table de suivi des fusions impossible à créer : '.$db->lasterror()."\n");
+	exit(1);
+}
 $merge = new MMIInventoryAtmMerge($db);
 if ($merge->load((int) $opt['inventory']) < 0) {
 	fwrite(STDERR, $merge->error."\n");

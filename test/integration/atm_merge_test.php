@@ -59,6 +59,7 @@ if (empty($user) || empty($user->id)) {
 	$user->getrights();
 }
 $p = MAIN_DB_PREFIX;
+MMIInventoryAtmMerge::ensureTable($db);	// hors transaction (CREATE TABLE valide implicitement)
 $db->begin();
 $sx = dol_print_date(dol_now(), '%H%M%S');
 function mkwh($ref)
@@ -153,6 +154,8 @@ check('stock non touché par la fusion (seuls les mouvements le font)', $stockA 
 $mg2 = new MMIInventoryAtmMerge($db);
 $mg2->load($INV);
 check('rejouable : un second passage ne trouve plus aucun mouvement', count($mg2->findMovements($pat)) == 0);
+$t = q1("SELECT COUNT(*) as n FROM {$p}mmiinventory_atm_merge WHERE fk_inventory = $INV");
+check('suivi : les 5 mouvements notés, y compris le second sur la même ligne', $t && $t->n == 5);
 
 $db->rollback();
 echo "\n".($fails ? $fails.' ÉCHEC(S)' : 'TOUT EST VERT')."\n";

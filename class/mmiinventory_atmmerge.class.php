@@ -24,7 +24,8 @@
  *
  * Pour chaque mouvement retrouvé, la ligne du lot est complétée (quantité comptée et écart augmentés
  * du mouvement) ou créée (théorique 0, compté = écart = mouvement), avec la référence du mouvement
- * (fk_movement) : un mouvement déjà rattaché à l'inventaire n'est jamais repris (rejouable). La ligne
+ * (fk_movement) ; chaque mouvement fusionné est noté dans llx_mmiinventory_atm_merge : il n'est jamais
+ * repris (rejouable), même quand plusieurs corrections tombent sur la même ligne. La ligne
  * « produit » (lot vide) est créée si le produit entier manquait. Les mouvements de la régulation de
  * l'inventaire lui-même sont exclus. Rien d'autre n'est modifié : ni le stock, ni les mouvements.
  *
@@ -67,6 +68,29 @@ class MMIInventoryAtmMerge
 	{
 		$res = $db->query("SHOW COLUMNS FROM ".$db->prefix()."inventorydet LIKE 'lot'");
 		return $res && $db->num_rows($res) > 0;
+	}
+
+	/**
+	 * Crée la table de suivi des fusions si elle manque (module activé avant son ajout). À appeler HORS
+	 * transaction : un CREATE TABLE valide implicitement la transaction en cours sous MySQL.
+	 *
+	 * @param  DoliDB $db Base
+	 * @return bool
+	 */
+	public static function ensureTable($db)
+	{
+		$res = $db->query("SHOW TABLES LIKE '".$db->prefix()."mmiinventory_atm_merge'");
+		if ($res && $db->num_rows($res) > 0) {
+			return true;
+		}
+		$ok = true;
+		foreach (array('llx_mmiinventory_atm_merge.sql', 'llx_mmiinventory_atm_merge.key.sql') as $f) {
+			$sql = preg_replace('/^--.*$/m', '', file_get_contents(__DIR__.'/../sql/'.$f));
+			foreach (array_filter(array_map('trim', explode(';', $sql))) as $q) {
+				$ok = $ok && $db->query(str_replace('llx_', $db->prefix(), $q));
+			}
+		}
+		return $ok;
 	}
 
 	/**
@@ -116,6 +140,7 @@ class MMIInventoryAtmMerge
 		// Régulation de l'inventaire lui-même : libellé ATM « <a href=…inventory.php?id=N&…>titre</a> ».
 		$sql .= " AND m.label NOT LIKE '%inventory.php?id=".((int) $inv->rowid)."&%'";
 		$sql .= " AND NOT EXISTS (SELECT 1 FROM ".$p."inventorydet as d WHERE d.fk_inventory = ".((int) $inv->rowid)." AND d.fk_movement = m.rowid)";
+		$sql .= " AND NOT EXISTS (SELECT 1 FROM ".$p."mmiinventory_atm_merge as t WHERE t.fk_inventory = ".((int) $inv->rowid)." AND t.fk_movement = m.rowid)";
 		$sql .= " ORDER BY m.datem, m.rowid";
 		$out = array();
 		$res = $this->db->query($sql);
@@ -203,6 +228,7 @@ class MMIInventoryAtmMerge
 					return $this->fail();
 				}
 				$out['updated']++;
+				$done = $lineid;
 			} else {
 				$sql = "INSERT INTO ".$p."inventorydet (fk_inventory, fk_warehouse, fk_product, lot, qty_stock, qty_view, qty_regulated, pmp, pa, new_pmp, entity, date_cre, date_maj, fk_movement)";
 				$sql .= " VALUES (".$id.", ".((int) $this->warehouse).", ".((int) $m->fk_product).", '".$this->db->escape($lot)."', 0, ".$qty.", ".$qty.", 0, 0, 0, ".((int) $conf->entity).", '".$now."', '".$now."', ".((int) $m->rowid).")";
@@ -211,6 +237,13 @@ class MMIInventoryAtmMerge
 				}
 				$created[$key] = (int) $this->db->last_insert_id($p.'inventorydet');
 				$out['inserted']++;
+				$done = $created[$key];
+			}
+			// Suivi : chaque mouvement fusionné est noté, même si sa ligne porte déjà un autre fk_movement.
+			$sql = "INSERT INTO ".$p."mmiinventory_atm_merge (entity, fk_inventory, fk_movement, fk_inventorydet, qty, action, datec)";
+			$sql .= " VALUES (".((int) $conf->entity).", ".$id.", ".((int) $m->rowid).", ".((int) $done).", ".$qty.", '".$this->db->escape($lineid ? self::UPDATE : self::INSERT)."', '".$now."')";
+			if (!$this->db->query($sql)) {
+				return $this->fail();
 			}
 			$out['qty'] += $qty;
 		}
