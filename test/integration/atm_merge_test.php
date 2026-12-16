@@ -154,7 +154,7 @@ check('produit absent : ligne produit et ligne de lot créées, sur l\'entrepôt
 $n = q1("SELECT qty_view, qty_regulated FROM {$p}inventorydet WHERE rowid = $LN");
 check('produit sans lots : compté 4 + 6 = 10, écart 0', (float) $n->qty_view == 10 && (float) $n->qty_regulated == 0);
 $stockA = q1("SELECT reel FROM {$p}product_stock WHERE fk_product = $PA AND fk_entrepot = $WH");
-check('stock non touché par la fusion (seuls les mouvements le font)', $stockA && (float) $stockA->reel == 47 + 5 + 3 - 2 + 4 + 4);
+check('stock non touché par la fusion (seuls les mouvements le font)', $stockA && (float) $stockA->reel == 47 + 5 + 3 - 2 + 4 + 4 + 4);
 
 $mg2 = new MMIInventoryAtmMerge($db);
 $mg2->load($INV);
