@@ -116,10 +116,13 @@ l'inventaire en libellé ou en code). Le script suivant les **fusionne dans l'in
 soit complet (compté, écart, valorisation) :
 
 ```
-php7.4 htdocs/custom/mmiinventory/scripts/atm_merge_corrections.php --inventory=<id> --pattern="INVENTAIRE 01-2027" [--apply] [--csv=compte-rendu.csv]
+php7.4 htdocs/custom/mmiinventory/scripts/atm_merge_corrections.php --inventory=<id> --pattern="INVENTAIRE 01-2027" [--until=…] [--since=…] [--apply] [--csv=compte-rendu.csv]
 ```
 
 - Passage à blanc par défaut : liste chaque mouvement retenu et ce qu'il deviendra.
+- Motif cherché sans tenir compte de la casse. Si les libellés ont été saisis librement (cas de décembre
+  2025 : « INVENTAIRE AB1063 », « ◊INVENTAIRE »…), prendre un motif court (`--pattern=INVENTAIRE`) et
+  borner la période (`--until="2025-12-31 23:59:59"`, `--since` au besoin).
 - Retient les mouvements de l'**entrepôt des lignes** de l'inventaire (celui de l'en-tête peut être faux
   chez ATM), postérieurs à sa création, dont le libellé ou le code contient le motif ; exclut la
   régulation de l'inventaire lui-même.
