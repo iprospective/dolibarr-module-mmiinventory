@@ -6,6 +6,7 @@ Module Dolibarr (éditeur **iProspective / Mathieu Moulin**, GPL v3) d'inventair
 
 - **Famille** : products · **Numéro** : 437828 · **Dolibarr** : 19, puis 24 (D073) · **PHP** : ≥ 7.4
 - **Version déclarée** : `development` (en cours de développement)
+- **Guide utilisateur** : https://dolibarr.pages.iprospective.fr/docs/inventaire-mmiinventory.html
 - **Dépend de** : `modMMICommon`, `modMMIProduct`, `modStock`, `modProductBatch` ; lit les paliers de
   péremption de `mmiproductdluo` s'il est installé
 - **Spécification** : CDC dolibarr, chapitres 50 à 53 (RM4030) ; développement RM4112.
@@ -107,6 +108,29 @@ par qui et quand. Récapitulatif par personne (saisies actives et annulées, lig
 personne, origine, ligne, texte, actives / annulées. Depuis l'onglet *Lignes*, le nombre de comptages d'une
 ligne mène à son historique.
 
+## Inventaire avec le module ATM : fusion des corrections d'après régulation
+
+Tant que l'inventaire annuel se fait avec le module ATM « inventory », les lots absents de l'inventaire
+sont notés sur une feuille, puis ajoutés **après la régulation** par « Corriger le stock » (titre de
+l'inventaire en libellé ou en code). Le script suivant les **fusionne dans l'inventaire ATM** pour qu'il
+soit complet (compté, écart, valorisation) :
+
+```
+php7.4 htdocs/custom/mmiinventory/scripts/atm_merge_corrections.php --inventory=<id> --pattern="INVENTAIRE 01-2027" [--until=…] [--since=…] [--apply] [--csv=compte-rendu.csv]
+```
+
+- Passage à blanc par défaut : liste chaque mouvement retenu et ce qu'il deviendra.
+- Motif cherché sans tenir compte de la casse. Si les libellés ont été saisis librement (cas de décembre
+  2025 : « INVENTAIRE AB1063 », « ◊INVENTAIRE »…), prendre un motif court (`--pattern=INVENTAIRE`) et
+  borner la période (`--until="2025-12-31 23:59:59"`, `--since` au besoin).
+- Retient les mouvements de l'**entrepôt des lignes** de l'inventaire (celui de l'en-tête peut être faux
+  chez ATM), postérieurs à sa création, dont le libellé ou le code contient le motif ; exclut la
+  régulation de l'inventaire lui-même.
+- Lot absent : ligne ajoutée (théorique 0, compté = écart = mouvement), plus la ligne produit si le
+  produit entier manquait. Lot présent mais mal compté : ligne complétée (compté et écart augmentés).
+- **Rejouable** : chaque mouvement fusionné est noté dans `llx_mmiinventory_atm_merge`, jamais repris.
+- Ne touche ni au stock ni aux mouvements. Faire un instantané de la base avant `--apply` en prod.
+
 ## Modèle de données (D063)
 
 - `llx_inventory` / `llx_inventorydet` (cœur, partagées avec ATM) : seules les colonnes du cœur sont écrites ;
@@ -117,6 +141,7 @@ ligne mène à son historique.
 - `llx_mmiinventory_count` : saisies (quantité, DDM, date, auteur, source, référence d'import — le code de
   la feuille pour une feuille —, annulation et son auteur).
 - `llx_mmiinventory_sheet` : feuilles de comptage (numéro, libellé, périmètre, imports).
+- `llx_mmiinventory_atm_merge` : mouvements fusionnés dans un inventaire ATM (script de fusion).
 - Garde : hook `inventorycard` (actions refusées sur l'écran du cœur) et clés étrangères vers les tables du
   cœur (la validation du cœur, qui efface les lignes, échoue).
 
@@ -131,6 +156,7 @@ php7.4 mmiinventory/test/integration/counting_lot2_test.php   # écran de compta
 php7.4 mmiinventory/test/integration/control_lot3_test.php    # recomptage, péremption, PDF
 php7.4 mmiinventory/test/integration/sheets_test.php          # feuilles de comptage
 php7.4 mmiinventory/test/integration/history_test.php         # lignes et historique
+php7.4 mmiinventory/test/integration/atm_merge_test.php       # fusion des corrections dans un inventaire ATM
 php7.4 mmiinventory/test/smoke/pages_smoke_test.php           # rendu de tous les écrans
 php7.4 mmiinventory/test/rehearsal/volume_rehearsal.php [entrepôt] [graine] [--feuilles]
                                                               # répétition chronométrée au volume réel
