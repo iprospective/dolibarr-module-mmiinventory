@@ -121,6 +121,10 @@ $x3 = mvt($PA, $WH, 4, 'A1', $pat, $pat, $t0 - 86400);	// avant l'inventaire
 $x4 = mvt($PA, $WH, 4, 'A1', 'Réception fournisseur', '', $after);	// autre libellé
 $x5 = mvt($PA, $WH, 4, 'A9', 'Correction ANOMALIE '.strtolower($pat), '', dol_now() + 3600);	// plus tard, motif en minuscules
 
+$db->query("UPDATE {$p}inventory SET status = 0 WHERE rowid = $INV");
+$mgd = new MMIInventoryAtmMerge($db);
+check('inventaire en brouillon (pas encore régularisé) : fusion refusée', $mgd->load($INV) < 0 && strpos($mgd->error, 'non régularisé') !== false, $mgd->error);
+$db->query("UPDATE {$p}inventory SET status = 1 WHERE rowid = $INV");
 $mg = new MMIInventoryAtmMerge($db);
 check('chargement : entrepôt pris sur les lignes, pas sur l\'en-tête', $mg->load($INV) > 0 && $mg->warehouse === (int) $WH);
 $all = array_map(function ($o) {
