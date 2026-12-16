@@ -129,6 +129,9 @@ php7.4 htdocs/custom/mmiinventory/scripts/atm_merge_corrections.php --inventory=
 - Lot absent : ligne ajoutée (théorique 0, compté = écart = mouvement), plus la ligne produit si le
   produit entier manquait. Lot présent mais mal compté : ligne complétée (compté et écart augmentés).
 - **Rejouable** : chaque mouvement fusionné est noté dans `llx_mmiinventory_atm_merge`, jamais repris.
+- Refuse un inventaire **pas encore régularisé** : la régulation d'ATM transformerait ensuite les quantités
+  fusionnées en mouvements (stock compté deux fois). Ne jamais réenregistrer un inventaire ATM validé :
+  `TInventory::save()` relance la régulation à chaque enregistrement au statut 1.
 - Ne touche ni au stock ni aux mouvements. Faire un instantané de la base avant `--apply` en prod.
 
 ## Modèle de données (D063)

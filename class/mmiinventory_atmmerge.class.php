@@ -108,6 +108,12 @@ class MMIInventoryAtmMerge
 			$this->error = 'Inventaire '.$id.' introuvable';
 			return -1;
 		}
+		// Seulement un inventaire déjà régularisé (statut 1) : fusionner dans un brouillon ferait créer
+		// par la régulation d'ATM des mouvements pour des quantités déjà en stock (stock compté deux fois).
+		if ((int) $this->inventory->status !== 1) {
+			$this->error = 'Inventaire '.$id.' non régularisé (statut '.((int) $this->inventory->status).') : régulariser d\'abord dans ATM, puis fusionner';
+			return -1;
+		}
 		$o = $this->db->fetch_object($this->db->query("SELECT fk_warehouse, COUNT(*) as n FROM ".$p."inventorydet WHERE fk_inventory = ".((int) $id)." GROUP BY fk_warehouse ORDER BY n DESC LIMIT 1"));
 		$this->warehouse = $o ? (int) $o->fk_warehouse : (int) $this->inventory->fk_warehouse;
 		if (!$this->warehouse) {
