@@ -2,6 +2,13 @@
 
 Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
 
+## Non publié — branche `3997-fusion-corrections-atm` (2026-12) — inventaire ATM
+- Script `scripts/atm_merge_corrections.php` (classe `MMIInventoryAtmMerge`) : fusionne dans un inventaire
+  du module ATM les corrections de stock faites après sa régulation (lots absents ajoutés, comptages
+  corrigés), passage à blanc par défaut, rejouable (table `llx_mmiinventory_atm_merge`, créée au premier
+  lancement si le module n'a pas été réactivé). Essayé sur l'inventaire réel de décembre 2025 (copie) :
+  27 corrections fusionnées, second passage vide.
+
 ## Non publié — branche `4112-lignes-historique` (2026-12) — lignes et historique
 - Onglet **Lignes** : tous les lots de l'inventaire avec stock attendu, compté, écart, nombre de
   comptages (et d'annulations), compteurs, état, origine, péremption ; filtres texte, état, « comptées
