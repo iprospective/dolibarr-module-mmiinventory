@@ -119,17 +119,22 @@ $x1 = mvt($PA, $WH, -2, 'A1', '<a href="/custom/inventory/inventory.php?id='.$IN
 $x2 = mvt($PA, $WH2, 4, 'A1', $pat, $pat, $after);		// autre entrepôt
 $x3 = mvt($PA, $WH, 4, 'A1', $pat, $pat, $t0 - 86400);	// avant l'inventaire
 $x4 = mvt($PA, $WH, 4, 'A1', 'Réception fournisseur', '', $after);	// autre libellé
+$x5 = mvt($PA, $WH, 4, 'A9', 'Correction ANOMALIE '.strtolower($pat), '', dol_now() + 3600);	// plus tard, motif en minuscules
 
 $mg = new MMIInventoryAtmMerge($db);
 check('chargement : entrepôt pris sur les lignes, pas sur l\'en-tête', $mg->load($INV) > 0 && $mg->warehouse === (int) $WH);
-$mv = $mg->findMovements($pat);
+$all = array_map(function ($o) {
+	return (int) $o->rowid;
+}, $mg->findMovements($pat));
+check('sans borne : la correction tardive au libellé en minuscules est retrouvée aussi (casse ignorée)', in_array($x5, $all, true));
+$mv = $mg->findMovements($pat, dol_print_date(dol_now(), '%Y-%m-%d %H:%M:%S'));
 $ids = array_map(function ($o) {
 	return (int) $o->rowid;
 }, $mv);
 sort($ids);
 $exp = array($m1, $m2, $m3, $m4, $m5);
 sort($exp);
-check('mouvements retenus : les 5 corrections, ni la régulation, ni l\'autre entrepôt, ni l\'antérieur, ni l\'autre libellé', $ids === $exp, implode(',', $ids));
+check('bornés par --until : les 5 corrections, ni la régulation, ni l\'autre entrepôt, ni l\'antérieur, ni l\'autre libellé, ni la tardive', $ids === $exp, implode(',', $ids));
 $plan = $mg->plan($mv);
 $act = array();
 foreach ($plan as $e) {
@@ -153,7 +158,7 @@ check('stock non touché par la fusion (seuls les mouvements le font)', $stockA 
 
 $mg2 = new MMIInventoryAtmMerge($db);
 $mg2->load($INV);
-check('rejouable : un second passage ne trouve plus aucun mouvement', count($mg2->findMovements($pat)) == 0);
+check('rejouable : un second passage (même borne) ne trouve plus aucun mouvement', count($mg2->findMovements($pat, dol_print_date(dol_now(), '%Y-%m-%d %H:%M:%S'))) == 0);
 $t = q1("SELECT COUNT(*) as n FROM {$p}mmiinventory_atm_merge WHERE fk_inventory = $INV");
 check('suivi : les 5 mouvements notés, y compris le second sur la même ligne', $t && $t->n == 5);
 

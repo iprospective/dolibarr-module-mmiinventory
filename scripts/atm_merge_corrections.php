@@ -24,13 +24,17 @@
  * n'est jamais repris.
  *
  *   php7.4 scripts/atm_merge_corrections.php --inventory=<id> --pattern="INVENTAIRE 01-2027" [--apply] [--csv=fichier]
+ *        [--until="AAAA-MM-JJ HH:MM:SS"] [--since="AAAA-MM-JJ HH:MM:SS"]
+ *
+ * Le motif est cherché sans tenir compte de la casse. Si les libellés ont été saisis librement (« INVENTAIRE
+ * AB1063 »…), prendre un motif court (« INVENTAIRE ») et borner la période par --until.
  *
  * Faire un instantané de la base avant --apply en prod.
  */
 if (php_sapi_name() !== 'cli') {
 	exit(1);
 }
-$opt = getopt('', array('inventory:', 'pattern:', 'apply', 'csv:'));
+$opt = getopt('', array('inventory:', 'pattern:', 'apply', 'csv:', 'until:', 'since:'));
 if (empty($opt['inventory']) || empty($opt['pattern'])) {
 	fwrite(STDERR, "Usage : php7.4 scripts/atm_merge_corrections.php --inventory=<id> --pattern=\"<titre>\" [--apply] [--csv=fichier]\n");
 	exit(2);
@@ -62,9 +66,10 @@ $inv = $merge->inventory;
 $apply = isset($opt['apply']);
 echo ($apply ? 'FUSION' : 'PASSAGE À BLANC (rien n\'est écrit ; --apply pour fusionner)')."\n";
 echo 'Inventaire '.$inv->rowid.' « '.$inv->title.' », entrepôt des lignes '.$merge->warehouse.', créé le '.$inv->date_cre."\n";
-echo 'Motif cherché dans le libellé ou le code des mouvements : « '.$opt['pattern']." »\n\n";
+echo 'Motif cherché dans le libellé ou le code des mouvements : « '.$opt['pattern']." »"
+	.(!empty($opt['since']) ? ', depuis le '.$opt['since'] : '').(!empty($opt['until']) ? ', jusqu\'au '.$opt['until'] : '')."\n\n";
 
-$plan = $merge->plan($merge->findMovements($opt['pattern']));
+$plan = $merge->plan($merge->findMovements($opt['pattern'], isset($opt['until']) ? $opt['until'] : null, isset($opt['since']) ? $opt['since'] : null));
 if (!count($plan)) {
 	echo "Aucun mouvement à fusionner (déjà fusionnés, ou motif sans correspondance).\n";
 	exit(0);

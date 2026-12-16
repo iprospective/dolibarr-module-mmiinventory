@@ -121,20 +121,27 @@ class MMIInventoryAtmMerge
 	 * Mouvements à fusionner : entrepôt des lignes, postérieurs à la création de l'inventaire, libellé
 	 * ou code contenant le motif, pas encore rattachés, hors régulation de l'inventaire lui-même.
 	 *
-	 * @param  string $pattern Texte cherché dans le libellé ou le code (ex. « INVENTAIRE 01-2027 »)
-	 * @return array           Objets mouvement (rowid, datem, fk_product, ref, batch, value, label, inventorycode)
+	 * @param  string      $pattern Texte cherché dans le libellé ou le code (ex. « INVENTAIRE 01-2027 »), sans
+	 *                              tenir compte de la casse. Des libellés saisis librement (« INVENTAIRE AB1063 »,
+	 *                              « ◊INVENTAIRE ») se retrouvent avec un motif court, borné par $until.
+	 * @param  string|null $until   Date-heure limite (AAAA-MM-JJ HH:MM:SS) : exclut les corrections plus tardives
+	 * @param  string|null $since   Date-heure de début, à la place de la création de l'inventaire
+	 * @return array                Objets mouvement (rowid, datem, fk_product, ref, batch, value, label, inventorycode)
 	 */
-	public function findMovements($pattern)
+	public function findMovements($pattern, $until = null, $since = null)
 	{
 		$p = $this->db->prefix();
 		$inv = $this->inventory;
-		$since = $inv->date_cre ? $inv->date_cre : $inv->date_creation;
+		$since = $since ? $since : ($inv->date_cre ? $inv->date_cre : $inv->date_creation);
 		$like = $this->db->escape($this->db->escapeforlike(trim($pattern)));
 		$sql = "SELECT m.rowid, m.datem, m.fk_product, pr.ref, pr.pmp, m.batch, m.value, m.label, m.inventorycode";
 		$sql .= " FROM ".$p."stock_mouvement as m INNER JOIN ".$p."product as pr ON pr.rowid = m.fk_product";
 		$sql .= " WHERE m.fk_entrepot = ".((int) $this->warehouse);
 		if ($since) {
 			$sql .= " AND m.datem >= '".$this->db->escape($since)."'";
+		}
+		if ($until) {
+			$sql .= " AND m.datem <= '".$this->db->escape($until)."'";
 		}
 		$sql .= " AND (m.label LIKE '%".$like."%' OR m.inventorycode LIKE '%".$like."%')";
 		// Régulation de l'inventaire lui-même : libellé ATM « <a href=…inventory.php?id=N&…>titre</a> ».
