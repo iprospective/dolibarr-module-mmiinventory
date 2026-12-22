@@ -53,6 +53,10 @@ $scenarios = array(
 	'lines' => array('lines.php', 'comptage', 'GET', array('id' => '@id'), 'id="mmiinv-lines"'),
 	'lines_filter' => array('lines.php', 'comptage', 'GET', array('id' => '@id', 'q' => 'S1', 'state' => 'compte'), 'S1'),
 	'lines_draft' => array('lines.php', 'brouillon', 'GET', array('id' => '@id'), 'class="warning"'),
+	// RM4112 (22/12/2026) : lots sans stock repliés, attendus non trouvés
+	'lines_all' => array('lines.php', 'comptage', 'GET', array('id' => '@id', 'all' => '1'), 'name="all" value="1" checked'),
+	'control_manquants' => array('control.php', 'comptage', 'GET', array('id' => '@id', 'filter' => 'manquants'), 'filter=manquants'),
+	'count_fold' => array('count.php', 'comptage', 'GET', array('id' => '@id'), 'mmiinv-showother'),
 	'history' => array('history.php', 'comptage', 'GET', array('id' => '@id'), 'id="mmiinv-history"'),
 	'history_filter' => array('history.php', 'comptage', 'GET', array('id' => '@id', 'source' => 'import', 'cancelled' => '0'), 'smoke.csv'),
 	'card_seelines' => array('card.php', 'comptage', 'GET', array('id' => '@id'), '/mmiinventory/lines.php'),

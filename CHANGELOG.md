@@ -2,6 +2,19 @@
 
 Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
 
+## Non publié — branche `4112-totaux-lots-en-stock` (2026-12-22) — constats de la simulation sur deux zones
+- **Totaux justes pour un inventaire partiel** : les lignes non comptées laissées telles quelles (mode
+  « ignorer ») sortent de « avant » comme de « après » et sont affichées à part (rapport de fin, PDF). Avant,
+  « avant » portait tout le théorique de la photo et « après » seulement le compté : une perte fictive de
+  tout le stock non compté (20 132 → 6 305 affiché pour −1 réel sur la simulation).
+- **Lots attendus non trouvés** (`MMIInventory::isMissing`) : stock attendu, et compté 0 ou mis à zéro faute
+  de comptage. Avertissement en tête de l'onglet Contrôle (en comptage et en contrôle) et filtre
+  *Attendus non trouvés* : le cas de l'oubli, typiquement un produit rangé dans deux zones.
+- **Listes allégées** : onglet Lignes, lots sans stock attendu ni saisie masqués par défaut (case pour les
+  afficher, une recherche les retrouve) ; écran de comptage, lots connus sans stock attendu repliés sous un
+  lien ; feuilles de comptage, lots connus hors liste décochés par défaut.
+- Test `test/integration/partial_missing_test.php` ; test de fumée étendu (lignes, filtre, repli).
+
 ## Non publié — branche `3997-fusion-corrections-atm` (2026-12) — inventaire ATM
 - Script `scripts/atm_merge_corrections.php` (classe `MMIInventoryAtmMerge`) : fusionne dans un inventaire
   du module ATM les corrections de stock faites après sa régulation (lots absents ajoutés, comptages

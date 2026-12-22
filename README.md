@@ -49,17 +49,22 @@ Onglets d'un inventaire : *Fiche*, *Lignes*, *Comptage*, *Import CSV*, *Contrôl
    Laissée décochée, l'inventaire reste en brouillon, **sans aucune ligne**, jusqu'au bouton
    *Démarrer (photo du stock)*.
 2. **Photo** : une ligne par produit × entrepôt × lot en stock (négatif compris), avec la DDM de la fiche
-   lot et le **stock attendu**. L'onglet **Lignes** les liste toutes : stock attendu, compté, écart, nombre
-   de comptages, compteurs, état. En **comptage aveugle**, le stock attendu est caché aux compteurs
+   lot et le **stock attendu**. L'onglet **Lignes** les liste : stock attendu, compté, écart, nombre
+   de comptages, compteurs, état. Les lots sans stock attendu ni saisie y sont **masqués par défaut**
+   (case *Afficher aussi les lots sans stock* ; une recherche les retrouve). En **comptage aveugle**, le stock attendu est caché aux compteurs
    (écran, feuilles) et n'est montré qu'aux utilisateurs ayant le droit *Contrôler*.
 3. **Compter**, de deux façons qui peuvent cohabiter (une zone se compte d'une seule façon) :
    - **à l'écran** (onglet *Comptage*) : recherche ou scan (une référence ou un code-barres exact ouvre le
-     produit), tous les lots connus du produit y compris à stock 0 et hors liste, saisie ajax par ligne,
+     produit), les lots en stock du produit, les autres lots connus (stock 0, hors liste) **repliés** sous un
+     lien *Afficher les N autres lots connus*, saisie ajax par ligne,
      DDM de la fiche pré-remplie, nouveau lot avec DDM obligatoire, confirmation pour un lot d'un autre
      produit ou un lot proche, historique et annulation des saisies de la ligne ;
    - **sur feuilles de comptage** (onglet *Import CSV*) : voir ci-dessous.
    Plusieurs compteurs peuvent compter le même lot : leurs saisies s'additionnent.
-4. **Contrôle** : filtres écarts, conflits, lots ajoutés, non comptés, erreurs, alertes, péremption
+4. **Contrôle** : un avertissement en tête signale les **lots attendus non trouvés** — stock attendu, et
+   compté 0 ou mis à zéro faute de comptage (option « zéro », ou lot non compté d'un produit compté
+   ailleurs, typiquement un produit rangé dans deux zones) : c'est le cas de l'oubli, à vérifier avant de
+   régulariser (filtre *Attendus non trouvés*). Filtres écarts, conflits, lots ajoutés, non comptés, erreurs, alertes, péremption
    (DDM proche, dépassée, périmée à l'instant de référence, paliers de mmiproductdluo), à recompter. Un
    conflit de DDM se tranche (garder la DDM de la fiche, ou retenir la DDM comptée qui corrige la fiche par
    `Productlot`). Une ligne douteuse se **remet à recompter** (motif) : ses saisies sont annulées, elle est
@@ -69,8 +74,9 @@ Onglets d'un inventaire : *Fiche*, *Lignes*, *Comptage*, *Import CSV*, *Contrôl
    `MouvementStock` datés à l'instant de référence, code `INV-<réf>`, DDM du lot ; fiche lot créée ou
    complétée avant le mouvement ; reprise des lignes en erreur ; alerte de stock négatif de mmiproduct en
    sourdine pendant les paquets.
-6. **Rapport de fin** : contrôles automatiques, totaux avant / après, export CSV valorisé, **PDF de
-   synthèse**.
+6. **Rapport de fin** : contrôles automatiques, totaux avant / après **sur les lignes comptées ou mises à
+   zéro** (les lignes non comptées d'un inventaire partiel, laissées telles quelles, sont comptées à part),
+   export CSV valorisé, **PDF de synthèse**.
 
 ### Feuilles de comptage (tableur)
 
@@ -79,7 +85,8 @@ Onglets d'un inventaire : *Fiche*, *Lignes*, *Comptage*, *Import CSV*, *Contrôl
 - Export CSV (`;`, UTF-8 avec BOM) : `feuille;ligne;ref;libelle;lot;ddm;stock_attendu;qte;a_verifier`.
   Une ligne par ligne d'inventaire, **identifiée par son identifiant** (colonne `ligne`, jamais par sa
   position). Sont ajoutés les lots connus du produit absents de la photo et encore en rayon (DDM pas
-  dépassée de plus de `MMIPRODUCTDLUO_PERIME_ALLONGE`, 90 jours). `stock_attendu` est absent en comptage
+  dépassée de plus de `MMIPRODUCTDLUO_PERIME_ALLONGE`, 90 jours) **si la case est cochée à la création de la
+  feuille** (décochée par défaut : elle alourdit beaucoup la feuille). `stock_attendu` est absent en comptage
   aveugle ; `a_verifier` signale les lots dont il faut relever la DDM.
 - Remplissage : `qte` (vide = non comptée), `ddm` corrigée si l'étiquette diffère. Un lot ou une DDM absents
   s'ajoutent **en bas**, colonne `ligne` vide : ils sont rattachés à la feuille à l'import.
@@ -160,6 +167,7 @@ php7.4 mmiinventory/test/integration/control_lot3_test.php    # recomptage, pér
 php7.4 mmiinventory/test/integration/sheets_test.php          # feuilles de comptage
 php7.4 mmiinventory/test/integration/history_test.php         # lignes et historique
 php7.4 mmiinventory/test/integration/atm_merge_test.php       # fusion des corrections dans un inventaire ATM
+php7.4 mmiinventory/test/integration/partial_missing_test.php # inventaire partiel : totaux, attendus non trouvés
 php7.4 mmiinventory/test/smoke/pages_smoke_test.php           # rendu de tous les écrans
 php7.4 mmiinventory/test/rehearsal/volume_rehearsal.php [entrepôt] [graine] [--feuilles]
                                                               # répétition chronométrée au volume réel
