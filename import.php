@@ -216,7 +216,7 @@ if ($inv->state === MMIInventory::STATE_COUNTING) {
 	print '<tr><td>'.$langs->trans('MMIInventorySheetFilter').'</td><td><input type="text" name="sheet_filter" class="minwidth200"></td></tr>';
 	print '<tr><td>'.$langs->trans('Category').'</td><td>'.$form->select_all_categories('product', '', 'sheet_categ', 64, 0, 0, 0, 'minwidth200').'</td></tr>';
 	print '<tr><td>'.$langs->trans('MMIInventorySheetOnlyUncounted').'</td><td><input type="checkbox" name="sheet_uncounted" value="1"></td></tr>';
-	print '<tr><td>'.$langs->trans('MMIInventorySheetKnownLots').'</td><td><input type="checkbox" name="sheet_knownlots" value="1" checked> <span class="opacitymedium">'.$langs->trans('MMIInventorySheetKnownLotsHelp').'</span></td></tr>';
+	print '<tr><td>'.$langs->trans('MMIInventorySheetKnownLots').'</td><td><input type="checkbox" name="sheet_knownlots" value="1"> <span class="opacitymedium">'.$langs->trans('MMIInventorySheetKnownLotsHelp').'</span></td></tr>';
 	print '</table>';
 	print '<div class="center"><input type="submit" class="button" value="'.$langs->trans('MMIInventorySheetCreate').'"></div>';
 	print '</form>';

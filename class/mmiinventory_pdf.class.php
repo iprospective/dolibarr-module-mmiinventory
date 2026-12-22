@@ -90,10 +90,11 @@ class MMIInventoryPdf
 		$h .= '<h3>Totaux (valeur au PMP)</h3><table border="0.3" cellpadding="2">';
 		$h .= '<tr><th width="50%"></th><th width="25%" align="right">Quantité</th><th width="25%" align="right">Valeur</th></tr>';
 		foreach (array(
-			array('Avant (théorique à l\'instant de référence)', $totals['qty_before'], $totals['value_before']),
+			array('Avant (théorique des lignes comptées ou mises à zéro)', $totals['qty_before'], $totals['value_before']),
 			array('Après (compté)', $totals['qty_after'], $totals['value_after']),
 			array('Écarts positifs', $totals['qty_plus'], $totals['value_plus']),
 			array('Écarts négatifs', $totals['qty_minus'], $totals['value_minus']),
+			array('Non comptés, laissés tels quels ('.$totals['n_ignored'].' ligne(s), hors calcul)', $totals['qty_ignored'], $totals['value_ignored']),
 		) as $r) {
 			$h .= '<tr><td>'.$e($r[0]).'</td><td align="right">'.price2num($r[1], 'MS').'</td><td align="right">'.$money($r[2]).'</td></tr>';
 		}

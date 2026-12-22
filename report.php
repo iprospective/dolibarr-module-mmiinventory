@@ -92,6 +92,9 @@ print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryTotalBefore').'</td>
 print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryTotalAfter').'</td><td class="right">'.price2num($t['qty_after'], 'MS').'</td><td class="right">'.price($t['value_after'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryQtyPlus').'</td><td class="right">'.price2num($t['qty_plus'], 'MS').'</td><td class="right">'.price($t['value_plus'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryQtyMinus').'</td><td class="right">'.price2num($t['qty_minus'], 'MS').'</td><td class="right">'.price($t['value_minus'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
+if ($t['n_ignored']) {
+	print '<tr class="oddeven opacitymedium"><td>'.$langs->trans('MMIInventoryTotalIgnored', $t['n_ignored']).'</td><td class="right">'.price2num($t['qty_ignored'], 'MS').'</td><td class="right">'.price($t['value_ignored'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
+}
 print '</table>';
 if (count($t['negative_lots'])) {
 	print '<br><div class="warning">'.$langs->trans('MMIInventoryNegativeLots').'<br>'.implode('<br>', array_map('dol_escape_htmltag', $t['negative_lots'])).'</div>';

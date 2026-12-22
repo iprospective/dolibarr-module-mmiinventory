@@ -1041,6 +1041,25 @@ class MMIInventory
 	}
 
 	/**
+	 * Lot qui devrait avoir du stock et n'en aura plus (RM4112, 22/12/2026) : stock attendu positif, et
+	 * compté 0 ou mis à zéro faute de comptage (option « zéro », ou autre lot du produit compté ailleurs).
+	 * À vérifier avant de régulariser : c'est le cas typique de l'oubli.
+	 *
+	 * @param  object $l Ligne passée par computeLines()
+	 * @return bool
+	 */
+	public static function isMissing($l)
+	{
+		if ((float) $l->qty_theo <= 0) {
+			return false;
+		}
+		if ($l->qty_counted !== null) {
+			return (float) $l->qty_counted == 0;
+		}
+		return isset($l->treatment) && $l->treatment === 'zero';
+	}
+
+	/**
 	 * Fiche lot d'un produit (numéro comparé sans tenir compte de la casse).
 	 *
 	 * @param  int    $fk_product Produit

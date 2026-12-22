@@ -147,7 +147,7 @@ MMIInventoryFinalChecks = Contrôles de fin
 MMIInventoryCheck = Contrôle
 MMIInventoryTotals = Totaux
 MMIInventoryValuePmp = Valeur au PMP
-MMIInventoryTotalBefore = Avant (théorique à l'instant de référence)
+MMIInventoryTotalBefore = Avant (théorique des lignes comptées ou mises à zéro)
 MMIInventoryTotalAfter = Après (compté)
 MMIInventoryNegativeLots = Lots à théorique négatif, ramenés à la quantité comptée :
 MMIInventoryExportCsv = Export CSV valorisé
@@ -245,3 +245,13 @@ MMIInventoryHistoryCountedAt = Compté le
 MMIInventoryHistorySource = Origine
 MMIInventoryHistoryCancelledBy = Annulée par %s le %s
 MMIInventoryHistoryLimit = Affichage limité aux %s saisies les plus récentes : filtrer pour voir les autres.
+
+# RM4112 (22/12/2026) : alléger, lots attendus non trouvés, totaux d'un inventaire partiel
+MMIInventoryFilterMissing = Attendus non trouvés
+MMIInventoryMissingWarning = <b>%s lot(s) avec du stock attendu (%s au total) vont finir à 0</b> : comptés 0, ou non comptés alors qu'un autre lot du même produit l'a été. Vérifier qu'ils n'ont pas été oubliés avant de régulariser.
+MMIInventoryMissingSee = Voir la liste
+MMIInventoryLinesAll = Afficher aussi les lots sans stock
+MMIInventoryLinesHidden = %s lot(s) sans stock ni saisie masqué(s)
+MMIInventoryLinesShowAll = les afficher
+MMIInventoryCountOtherLots = Afficher les %s autres lots connus (sans stock attendu)
+MMIInventoryTotalIgnored = Non comptés, laissés tels quels (%s ligne(s), hors calcul)

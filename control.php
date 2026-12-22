@@ -106,6 +106,21 @@ mmiinventory_banner($inv, 'control');
 
 $lines = $inv->computeLines($inv->getLines());
 
+// Lots attendus non trouvés : à vérifier avant de régulariser (le cas typique de l'oubli).
+if (in_array($inv->state, array(MMIInventory::STATE_COUNTING, MMIInventory::STATE_CONTROL), true)) {
+	$missing = array_filter($lines, function ($l) {
+		return $l->state !== MMIInventory::LINE_DONE && MMIInventory::isMissing($l);
+	});
+	if (count($missing)) {
+		$q = 0.0;
+		foreach ($missing as $l) {
+			$q += (float) $l->qty_theo;
+		}
+		print '<div class="warning">'.$langs->trans('MMIInventoryMissingWarning', count($missing), price2num($q, 'MS'))
+			.' <a href="'.$_SERVER['PHP_SELF'].'?id='.$inv->id.'&filter=manquants">'.$langs->trans('MMIInventoryMissingSee').'</a></div>';
+	}
+}
+
 // Prévisualisation et exécution
 if (in_array($inv->state, array(MMIInventory::STATE_CONTROL, MMIInventory::STATE_DONE), true)) {
 	$pv = $regul->preview();
@@ -146,6 +161,7 @@ $filters = array(
 	'ecarts' => $langs->trans('MMIInventoryFilterEcarts'),
 	'conflits' => $langs->trans('MMIInventoryFilterConflicts'),
 	'ajoutes' => $langs->trans('MMIInventoryFilterAdded'),
+	'manquants' => $langs->trans('MMIInventoryFilterMissing'),
 	'noncomptes' => $langs->trans('MMIInventoryFilterUncounted'),
 	'erreurs' => $langs->trans('MMIInventoryFilterErrors'),
 	'alertes' => $langs->trans('MMIInventoryFilterWarnings'),
@@ -171,6 +187,9 @@ foreach ($lines as $l) {
 			break;
 		case 'ajoutes':
 			$keep = ($l->origin !== MMIInventory::ORIGIN_PHOTO);
+			break;
+		case 'manquants':
+			$keep = MMIInventory::isMissing($l);
 			break;
 		case 'noncomptes':
 			$keep = ($l->qty_counted === null);

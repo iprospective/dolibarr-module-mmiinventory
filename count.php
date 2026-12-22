@@ -77,6 +77,7 @@ $cfg = array(
 		'tobatch' => $langs->transnoentitiesnoconv('ManageLotSerial'),
 		'history' => $langs->transnoentitiesnoconv('MMIInventoryCountHistory'),
 		'error' => $langs->transnoentitiesnoconv('Error'),
+		'otherLots' => $langs->transnoentitiesnoconv('MMIInventoryCountOtherLots'),
 	),
 );
 
@@ -164,10 +165,17 @@ print '</div>';
 			+ (parseInt(p.tobatch, 10) ? ' <span class="badge badge-info">' + esc(T.tobatch) + '</span>' : '') + '</th></tr>';
 		h += '<tr class="liste_titre"><th>' + esc(T.batch) + '</th><th>' + esc(T.ddmFiche) + '</th>' + (C.blind ? '' : '<th class="right">' + esc(T.theo) + '</th>')
 			+ '<th class="right">' + esc(T.counted) + '</th><th>' + esc(T.state) + '</th><th>' + esc(T.qty) + ' / DDM</th><th></th></tr>';
+		// Lots sans stock attendu ni saisie (connus hors liste, ou à stock 0) : repliés par défaut, pour ne
+		// garder sous les yeux que les lots en stock ; un clic les déplie (un lot retrouvé se saisit là).
+		var isOther = function (r) { return (r.lineid === 0 || (r.qty_theo !== null && parseFloat(r.qty_theo) === 0)) && r.qty_counted === null && !(r.counts && r.counts.length); };
+		var nOther = 0, nMain = 0;
+		$.each(v.rows, function (i, r) { if (isOther(r)) nOther++; else nMain++; });
+		var fold = nOther > 0 && nMain > 0;
 		$.each(v.rows, function (i, r) {
 			var lot = r.batch === null || r.batch === '' ? '<span class="opacitymedium">' + esc(T.noBatch) + '</span>' : esc(r.batch);
 			var ddmVal = r.ddm_counted_fr || r.ddm_fiche_fr;
-			h += '<tr class="oddeven mmiinv-row" data-lineid="' + r.lineid + '" data-batch="' + esc(r.batch === null ? '' : r.batch) + '">';
+			var other = fold && isOther(r);
+			h += '<tr class="oddeven mmiinv-row' + (other ? ' mmiinv-other" style="display:none' : '') + '" data-lineid="' + r.lineid + '" data-batch="' + esc(r.batch === null ? '' : r.batch) + '">';
 			h += '<td>' + lot + '</td><td>' + esc(r.ddm_fiche_fr) + '</td>';
 			if (!C.blind) h += '<td class="right">' + num(r.qty_theo) + '</td>';
 			h += '<td class="right"><b>' + num(r.qty_counted) + '</b></td>';
@@ -194,6 +202,9 @@ print '</div>';
 			}
 		});
 		h += '</table></div>';
+		if (fold) {
+			h += '<div class="margintoponly"><a href="#" class="mmiinv-showother">' + esc(T.otherLots.replace('%s', nOther)) + '</a></div>';
+		}
 		if (C.canCount && C.counting && parseInt(p.tobatch, 10)) {
 			h += '<div class="marginbottomonly margintoponly"><b>' + esc(T.newBatch) + '</b> : '
 				+ '<input type="text" id="mmiinv-newbatch" class="flat minwidth100" placeholder="' + esc(T.batch) + '"> '
@@ -204,6 +215,12 @@ print '</div>';
 		}
 		$('#mmiinv-product').html(h);
 	}
+
+	$(document).on('click', '.mmiinv-showother', function (e) {
+		e.preventDefault();
+		$('#mmiinv-product tr.mmiinv-other').show();
+		$(this).remove();
+	});
 
 	function post(data, onDone) {
 		data.id = C.id;
