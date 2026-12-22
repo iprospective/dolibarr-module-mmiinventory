@@ -105,8 +105,14 @@ foreach ($inv->getLines() as $l) {
 }
 check('photo : A1, A2, B1', count($ids) == 3 && isset($ids['A1'], $ids['A2'], $ids['B1']), implode(',', array_keys($ids)));
 $cnt = new MMIInventoryCounting($inv);
-// A1 compté 9 ; A2 oublié (autre lot du produit compté : mis à zéro) ; B1 pas compté (laissé tel quel).
-$cnt->save($user, array('lineid' => $ids['A1'], 'qty' => '9'));
+// Vente d'une unité de A1 après la photo, avant le comptage : le compteur trouve 8 (écart 8 − (10 − 1) = −1).
+// (photo reculée de 10 min, vente il y a 5 min, comptage maintenant)
+$db->query('UPDATE '.MAIN_DB_PREFIX.'mmiinventory_inventory SET date_ref = \''.$db->idate(dol_now() - 600).'\' WHERE fk_inventory = '.((int) $invid));
+$inv->fetch($invid);
+mvt($pids['A'], $whid, -1, 'A1', $ddm);
+$db->query('UPDATE '.MAIN_DB_PREFIX.'stock_mouvement SET datem = \''.$db->idate(dol_now() - 300).'\' WHERE fk_product = '.((int) $pids['A']).' AND value = -1');
+// A1 compté 8 ; A2 oublié (autre lot du produit compté : mis à zéro) ; B1 pas compté (laissé tel quel).
+$cnt->save($user, array('lineid' => $ids['A1'], 'qty' => '8'));
 
 // ── Lots attendus non trouvés ────────────────────────────────────────────────
 $missing = array();
@@ -116,7 +122,7 @@ foreach ($inv->computeLines($inv->getLines()) as $l) {
 	}
 }
 check('attendu non trouvé : A2 (non compté, autre lot du produit compté → mis à zéro)', in_array('A2', $missing, true), implode(',', $missing));
-check('… pas B1 (non compté, laissé tel quel), ni A1 (compté 9)', !in_array('B1', $missing, true) && !in_array('A1', $missing, true));
+check('… pas B1 (non compté, laissé tel quel), ni A1 (compté 8)', !in_array('B1', $missing, true) && !in_array('A1', $missing, true));
 $cnt->save($user, array('lineid' => $ids['B1'], 'qty' => '0'));
 $missing = array();
 foreach ($inv->computeLines($inv->getLines()) as $l) {
@@ -135,8 +141,9 @@ check('B1 : saisie annulée, de nouveau non compté', $inv->getLine($ids['B1'])-
 $rg = new MMIInventoryRegul($inv);
 $t = $rg->totals();
 check('totaux : « avant » = théorique des lignes traitées (A1 10 + A2 3 = 13), sans B1', $t['qty_before'] == 13, $t['qty_before']);
-check('totaux : « après » = 9 (A1 9, A2 mis à 0)', $t['qty_after'] == 9, $t['qty_after']);
-check('totaux : avant + écarts = après', abs($t['qty_before'] + $t['qty_plus'] + $t['qty_minus'] - $t['qty_after']) < 0.001);
+check('totaux : « après » = 8 (A1 8, A2 mis à 0)', $t['qty_after'] == 8, $t['qty_after']);
+check('totaux : la vente pendant l\'inventaire est comptée à part (−1), pas en écart', $t['qty_between'] == -1 && $t['qty_minus'] == -4, $t['qty_between'].' / '.$t['qty_minus']);
+check('totaux : avant + mouvements pendant l\'inventaire + écarts = après', abs($t['qty_before'] + $t['qty_between'] + $t['qty_plus'] + $t['qty_minus'] - $t['qty_after']) < 0.001);
 check('totaux : ligne laissée telle quelle comptée à part (B1 : 50)', $t['n_ignored'] == 1 && $t['qty_ignored'] == 50, $t['n_ignored'].' / '.$t['qty_ignored']);
 $html = MMIInventoryPdf::html($inv, $rg);
 check('synthèse PDF : ligne « non comptés, laissés tels quels »', strpos($html, 'tels quels') !== false);

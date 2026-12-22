@@ -375,7 +375,7 @@ class MMIInventoryRegul
 		$lines = $this->inv->computeLines($this->inv->getLines());
 		$t = array('qty_before' => 0.0, 'value_before' => 0.0, 'qty_after' => 0.0, 'value_after' => 0.0,
 			'qty_plus' => 0.0, 'value_plus' => 0.0, 'qty_minus' => 0.0, 'value_minus' => 0.0, 'negative_lots' => array(),
-			'n_ignored' => 0, 'qty_ignored' => 0.0, 'value_ignored' => 0.0);
+			'n_ignored' => 0, 'qty_ignored' => 0.0, 'value_ignored' => 0.0, 'qty_between' => 0.0, 'value_between' => 0.0);
 		foreach ($lines as $l) {
 			$pmp = $l->pmp_calc;
 			// Ligne laissée telle quelle (non comptée, mode « ignorer ») : ni avant ni après, comptée à part.
@@ -392,6 +392,10 @@ class MMIInventoryRegul
 			if ((float) $l->qty_theo < 0) {
 				$t['negative_lots'][] = $l->product_ref.($l->batch ? ' lot '.$l->batch : '').' : théorique '.$l->qty_theo;
 			}
+			// Mouvements entre la photo et le comptage (ventes…) : ni stock d'avant, ni écart d'inventaire.
+			// avant + mouvements pendant l'inventaire + écarts = après.
+			$t['qty_between'] += (float) $l->mvt_between;
+			$t['value_between'] += (float) $l->mvt_between * $pmp;
 			$after = $l->target === null ? 0.0 : (float) $l->target;
 			$t['qty_after'] += $after;
 			$t['value_after'] += $after * $pmp;

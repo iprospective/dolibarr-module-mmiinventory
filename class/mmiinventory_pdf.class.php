@@ -91,6 +91,7 @@ class MMIInventoryPdf
 		$h .= '<tr><th width="50%"></th><th width="25%" align="right">Quantité</th><th width="25%" align="right">Valeur</th></tr>';
 		foreach (array(
 			array('Avant (théorique des lignes comptées ou mises à zéro)', $totals['qty_before'], $totals['value_before']),
+			array('Mouvements pendant l\'inventaire (ventes…)', $totals['qty_between'], $totals['value_between']),
 			array('Après (compté)', $totals['qty_after'], $totals['value_after']),
 			array('Écarts positifs', $totals['qty_plus'], $totals['value_plus']),
 			array('Écarts négatifs', $totals['qty_minus'], $totals['value_minus']),

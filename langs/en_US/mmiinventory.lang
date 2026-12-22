@@ -255,3 +255,4 @@ MMIInventoryLinesHidden = %s lot(s) without stock nor count hidden
 MMIInventoryLinesShowAll = show them
 MMIInventoryCountOtherLots = Show the %s other known lots (no expected stock)
 MMIInventoryTotalIgnored = Not counted, left as is (%s line(s), excluded)
+MMIInventoryTotalBetween = Movements during the inventory (sales…), not discrepancies

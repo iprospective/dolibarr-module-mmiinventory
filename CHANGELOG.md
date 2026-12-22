@@ -7,6 +7,8 @@ Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
   « ignorer ») sortent de « avant » comme de « après » et sont affichées à part (rapport de fin, PDF). Avant,
   « avant » portait tout le théorique de la photo et « après » seulement le compté : une perte fictive de
   tout le stock non compté (20 132 → 6 305 affiché pour −1 réel sur la simulation).
+  Les **mouvements pendant l'inventaire** (ventes entre la photo et le comptage) ont leur propre ligne :
+  avant + mouvements pendant l'inventaire + écarts = après.
 - **Lots attendus non trouvés** (`MMIInventory::isMissing`) : stock attendu, et compté 0 ou mis à zéro faute
   de comptage. Avertissement en tête de l'onglet Contrôle (en comptage et en contrôle) et filtre
   *Attendus non trouvés* : le cas de l'oubli, typiquement un produit rangé dans deux zones.

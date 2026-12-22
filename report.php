@@ -89,6 +89,9 @@ $t = $regul->totals();
 print load_fiche_titre($langs->trans('MMIInventoryTotals'), '', '');
 print '<table class="noborder centpercent"><tr class="liste_titre"><th></th><th class="right">'.$langs->trans('Qty').'</th><th class="right">'.$langs->trans('MMIInventoryValuePmp').'</th></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryTotalBefore').'</td><td class="right">'.price2num($t['qty_before'], 'MS').'</td><td class="right">'.price($t['value_before'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
+if ($t['qty_between'] != 0) {
+	print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryTotalBetween').'</td><td class="right">'.price2num($t['qty_between'], 'MS').'</td><td class="right">'.price($t['value_between'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
+}
 print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryTotalAfter').'</td><td class="right">'.price2num($t['qty_after'], 'MS').'</td><td class="right">'.price($t['value_after'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryQtyPlus').'</td><td class="right">'.price2num($t['qty_plus'], 'MS').'</td><td class="right">'.price($t['value_plus'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
 print '<tr class="oddeven"><td>'.$langs->trans('MMIInventoryQtyMinus').'</td><td class="right">'.price2num($t['qty_minus'], 'MS').'</td><td class="right">'.price($t['value_minus'], 0, $langs, 1, -1, 2, $conf->currency).'</td></tr>';
