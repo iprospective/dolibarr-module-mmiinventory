@@ -37,6 +37,8 @@ $id = GETPOST('id', 'int');
 $q = trim(GETPOST('q', 'alphanohtml'));
 $state = GETPOST('state', 'aZ09');
 $multi = GETPOST('multi', 'int') ? 1 : 0;
+// Par défaut, seulement les lots qui ont du stock attendu ou une saisie : les autres alourdissent la liste.
+$all = GETPOST('all', 'int') ? 1 : 0;
 $inv = new MMIInventory($db);
 if ($inv->fetch($id) <= 0) {
 	accessforbidden($langs->trans('MMIInventoryNotFound'));
@@ -66,6 +68,7 @@ print '<input type="hidden" name="id" value="'.((int) $inv->id).'">';
 print '<input type="text" name="q" class="minwidth200" value="'.dol_escape_htmltag($q).'" placeholder="'.dol_escape_htmltag($langs->trans('MMIInventoryLinesSearch')).'"> ';
 print Form::selectarray('state', $states, $state, 0, 0, 0, '', 0, 0, 0, '', 'minwidth150').' ';
 print '<label><input type="checkbox" name="multi" value="1"'.($multi ? ' checked' : '').'> '.$langs->trans('MMIInventoryLinesMulti').'</label> ';
+print '<label><input type="checkbox" name="all" value="1"'.($all ? ' checked' : '').'> '.$langs->trans('MMIInventoryLinesAll').'</label> ';
 print '<input type="submit" class="button smallpaddingimp" value="'.$langs->trans('Search').'">';
 print '</form>';
 
@@ -82,6 +85,11 @@ foreach ($lines as $l) {
 	if ($multi && $c['active'] < 2) {
 		continue;
 	}
+	// Une recherche voit tout : un lot sans stock se retrouve en le cherchant.
+	if (!$all && $q === '' && $state === '' && (float) $l->qty_theo == 0 && $l->qty_counted === null && ($c['active'] + $c['cancelled']) == 0) {
+		$hidden = isset($hidden) ? $hidden + 1 : 1;
+		continue;
+	}
 	$l->cs = $c;
 	$shown[] = $l;
 	$tot['theo'] += (float) $l->qty_theo;
@@ -91,7 +99,8 @@ foreach ($lines as $l) {
 	}
 }
 
-print '<div class="opacitymedium marginbottomonly">'.$langs->trans('MMIInventoryLinesSummary', count($shown), count($lines), $tot['n_counted']).'</div>';
+print '<div class="opacitymedium marginbottomonly">'.$langs->trans('MMIInventoryLinesSummary', count($shown), count($lines), $tot['n_counted'])
+	.(!empty($hidden) ? ' · '.$langs->trans('MMIInventoryLinesHidden', $hidden).' <a href="'.$_SERVER['PHP_SELF'].'?id='.$inv->id.'&all=1">'.$langs->trans('MMIInventoryLinesShowAll').'</a>' : '').'</div>';
 print '<div class="div-table-responsive"><table class="tagtable liste" id="mmiinv-lines">';
 print '<tr class="liste_titre"><th>'.$langs->trans('Product').'</th><th>'.$langs->trans('Batch').'</th><th>'.$langs->trans('MMIInventoryDdmFiche').'</th><th>'.$langs->trans('MMIInventoryDdmCounted').'</th>';
 if ($showTheo) {

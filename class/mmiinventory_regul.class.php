@@ -374,17 +374,28 @@ class MMIInventoryRegul
 	{
 		$lines = $this->inv->computeLines($this->inv->getLines());
 		$t = array('qty_before' => 0.0, 'value_before' => 0.0, 'qty_after' => 0.0, 'value_after' => 0.0,
-			'qty_plus' => 0.0, 'value_plus' => 0.0, 'qty_minus' => 0.0, 'value_minus' => 0.0, 'negative_lots' => array());
+			'qty_plus' => 0.0, 'value_plus' => 0.0, 'qty_minus' => 0.0, 'value_minus' => 0.0, 'negative_lots' => array(),
+			'n_ignored' => 0, 'qty_ignored' => 0.0, 'value_ignored' => 0.0, 'qty_between' => 0.0, 'value_between' => 0.0);
 		foreach ($lines as $l) {
 			$pmp = $l->pmp_calc;
+			// Ligne laissée telle quelle (non comptée, mode « ignorer ») : ni avant ni après, comptée à part.
+			// Sinon « avant » porte tout le théorique de la photo et « après » seulement le compté : un
+			// inventaire partiel affichait une perte fictive de tout le stock non compté (RM4112, 22/12/2026).
+			if ($l->treatment === 'ignore' || $l->state === MMIInventory::LINE_IGNORED) {
+				$t['n_ignored']++;
+				$t['qty_ignored'] += (float) $l->qty_theo;
+				$t['value_ignored'] += (float) $l->qty_theo * $pmp;
+				continue;
+			}
 			$t['qty_before'] += (float) $l->qty_theo;
 			$t['value_before'] += (float) $l->qty_theo * $pmp;
 			if ((float) $l->qty_theo < 0) {
 				$t['negative_lots'][] = $l->product_ref.($l->batch ? ' lot '.$l->batch : '').' : théorique '.$l->qty_theo;
 			}
-			if ($l->treatment === 'ignore' || $l->state === MMIInventory::LINE_IGNORED) {
-				continue;
-			}
+			// Mouvements entre la photo et le comptage (ventes…) : ni stock d'avant, ni écart d'inventaire.
+			// avant + mouvements pendant l'inventaire + écarts = après.
+			$t['qty_between'] += (float) $l->mvt_between;
+			$t['value_between'] += (float) $l->mvt_between * $pmp;
 			$after = $l->target === null ? 0.0 : (float) $l->target;
 			$t['qty_after'] += $after;
 			$t['value_after'] += $after * $pmp;

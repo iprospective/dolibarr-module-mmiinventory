@@ -147,7 +147,7 @@ MMIInventoryFinalChecks = Final checks
 MMIInventoryCheck = Check
 MMIInventoryTotals = Totals
 MMIInventoryValuePmp = Value at WAP
-MMIInventoryTotalBefore = Before (expected at reference time)
+MMIInventoryTotalBefore = Before (expected, counted or zeroed lines)
 MMIInventoryTotalAfter = After (counted)
 MMIInventoryNegativeLots = Batches with negative expected quantity, brought back to the counted quantity:
 MMIInventoryExportCsv = Valued CSV export
@@ -245,3 +245,14 @@ MMIInventoryHistoryCountedAt = Counted on
 MMIInventoryHistorySource = Origin
 MMIInventoryHistoryCancelledBy = Cancelled by %s on %s
 MMIInventoryHistoryLimit = Showing the %s most recent entries only: filter to see the others.
+
+# RM4112 (2026-12-22): lighter lists, expected but not found, totals of a partial inventory
+MMIInventoryFilterMissing = Expected, not found
+MMIInventoryMissingWarning = <b>%s lot(s) with expected stock (%s in total) will end at 0</b>: counted 0, or not counted while another lot of the same product was. Check they were not forgotten before regulating.
+MMIInventoryMissingSee = See the list
+MMIInventoryLinesAll = Also show lots without stock
+MMIInventoryLinesHidden = %s lot(s) without stock nor count hidden
+MMIInventoryLinesShowAll = show them
+MMIInventoryCountOtherLots = Show the %s other known lots (no expected stock)
+MMIInventoryTotalIgnored = Not counted, left as is (%s line(s), excluded)
+MMIInventoryTotalBetween = Movements during the inventory (sales…), not discrepancies
