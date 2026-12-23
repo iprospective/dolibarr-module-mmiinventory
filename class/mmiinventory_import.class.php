@@ -603,9 +603,11 @@ class MMIInventoryImport
 		}
 		$fmt = getDolGlobalString('MMIINVENTORY_NEWLOT_FORMAT', '%d%m%y');
 		$base = MMIInventoryRules::normalizeBatch(dol_print_date(dol_stringtotime($ddm.' 12:00:00', 0), $fmt));
+		// Lecture directe (pas le cache de productLots) : un lot créé dans le même traitement compte.
 		$known = array();
-		foreach ($inv->productLots($fk_product) as $b) {
-			$known[MMIInventoryRules::batchKey($b)] = 1;
+		$res = $this->db->query("SELECT batch FROM ".$this->db->prefix()."product_lot WHERE fk_product = ".((int) $fk_product)." AND entity IN (".getEntity('productlot').")");
+		while ($res && ($o = $this->db->fetch_object($res))) {
+			$known[MMIInventoryRules::batchKey($o->batch)] = 1;
 		}
 		$num = $base;
 		for ($i = 2; isset($known[MMIInventoryRules::batchKey($num)]); $i++) {
