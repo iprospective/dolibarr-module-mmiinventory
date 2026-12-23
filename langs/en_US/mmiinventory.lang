@@ -256,3 +256,15 @@ MMIInventoryLinesShowAll = show them
 MMIInventoryCountOtherLots = Show the %s other known lots (no expected stock)
 MMIInventoryTotalIgnored = Not counted, left as is (%s line(s), excluded)
 MMIInventoryTotalBetween = Movements during the inventory (sales…), not discrepancies
+
+# RM4112 (2026-12-23): sheet re-import, differences with the previous import
+MMIInventorySheetDiffTitle = Changes since the previous import of %s
+MMIInventorySheetDiffSummary = %s line(s) changed, %s added, %s removed (their count will be cancelled), %s new batch(es), %s unchanged.
+MMIInventorySheetDiffBefore = Before
+MMIInventorySheetDiffAfter = After
+MMIInventorySheetDiffNone = No change: this file brings exactly the same counts as the previous import.
+MMIInventorySheetDiff_modifie = Changed
+MMIInventorySheetDiff_ajoute = Added
+MMIInventorySheetDiff_retire = Removed
+MMIInventorySheetDiff_nouveau = New batch
+MMIInventorySheetDiff_inchange = Unchanged

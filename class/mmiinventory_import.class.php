@@ -547,6 +547,79 @@ class MMIInventoryImport
 	 * @param  string $importRef Référence de l'import (nom du fichier)
 	 * @return int               Nombre de saisies enregistrées, <0 si erreur
 	 */
+	/**
+	 * Réimport d'une feuille : différences avec ce que son import précédent a apporté (RM4112, demande de
+	 * Mathieu du 23/12/2026 — « là ça écrase, j'aimerais voir les modifs de ligne »), pour le passage à blanc.
+	 *
+	 * Par ligne d'inventaire : 'modifie' (quantité ou DDM changée), 'ajoute' (comptée maintenant, pas la fois
+	 * précédente), 'retire' (comptée la fois précédente, plus maintenant : sa saisie sera annulée),
+	 * 'nouveau' (ligne à créer : lot absent de la photo), 'inchange'.
+	 *
+	 * @param  array $entries Entrées de analyse()
+	 * @return array|null     null si ce n'est pas le réimport d'une feuille ;
+	 *                        sinon array('counts' => kind => n, 'rows' => liste de array(kind, ref, batch, old_qty,
+	 *                        new_qty, old_ddm, new_ddm, lineid))
+	 */
+	public function diffWithPrevious($entries)
+	{
+		if (!$this->sheetNum || !$this->replaced) {
+			return null;
+		}
+		require_once __DIR__.'/mmiinventory_sheet.class.php';
+		$sh = new MMIInventorySheet($this->inv);
+		$prev = $sh->sheetCounts($this->sheetCode);
+		$new = array();
+		$created = array();
+		foreach ($entries as $e) {
+			if ($e['status'] === self::APPLIED && $e['lineid']) {
+				$id = (int) $e['lineid'];
+				if (!isset($new[$id])) {
+					$new[$id] = array('qty' => 0.0, 'ddm' => '', 'ref' => $e['ref'], 'batch' => (string) $e['batch']);
+				}
+				$new[$id]['qty'] += (float) $e['qty'];
+				if ($e['ddm'] !== '') {
+					$new[$id]['ddm'] = $e['ddm'];
+				}
+			} elseif ($e['status'] === self::CREATED || ($e['status'] === self::APPLIED && !$e['lineid'])) {
+				$created[] = $e;
+			}
+		}
+		$rows = array();
+		$counts = array('modifie' => 0, 'ajoute' => 0, 'retire' => 0, 'nouveau' => 0, 'inchange' => 0);
+		foreach ($new as $id => $n) {
+			if (!isset($prev[$id])) {
+				$kind = 'ajoute';
+				$old = null;
+			} else {
+				$old = $prev[$id];
+				$ddmChanged = $n['ddm'] !== '' && $old['ddm'] !== '' && $n['ddm'] !== $old['ddm'];
+				$kind = (abs($n['qty'] - $old['qty']) > 0.0001 || $ddmChanged) ? 'modifie' : 'inchange';
+			}
+			$counts[$kind]++;
+			$rows[] = array('kind' => $kind, 'lineid' => $id, 'ref' => $n['ref'], 'batch' => $n['batch'],
+				'old_qty' => $old ? $old['qty'] : null, 'new_qty' => $n['qty'], 'old_ddm' => $old ? $old['ddm'] : '', 'new_ddm' => $n['ddm']);
+		}
+		foreach ($prev as $id => $old) {
+			if (isset($new[$id])) {
+				continue;
+			}
+			$l = $this->inv->getLine($id);
+			$counts['retire']++;
+			$rows[] = array('kind' => 'retire', 'lineid' => $id, 'ref' => $l ? $l->product_ref : '#'.$id, 'batch' => $l ? (string) $l->batch : '',
+				'old_qty' => $old['qty'], 'new_qty' => null, 'old_ddm' => $old['ddm'], 'new_ddm' => '');
+		}
+		foreach ($created as $e) {
+			$counts['nouveau']++;
+			$rows[] = array('kind' => 'nouveau', 'lineid' => 0, 'ref' => $e['ref'], 'batch' => (string) $e['batch'],
+				'old_qty' => null, 'new_qty' => (float) $e['qty'], 'old_ddm' => '', 'new_ddm' => $e['ddm']);
+		}
+		$order = array('retire' => 0, 'modifie' => 1, 'nouveau' => 2, 'ajoute' => 3, 'inchange' => 4);
+		usort($rows, function ($a, $b) use ($order) {
+			return $order[$a['kind']] === $order[$b['kind']] ? strcmp($a['ref'].$a['batch'], $b['ref'].$b['batch']) : $order[$a['kind']] - $order[$b['kind']];
+		});
+		return array('counts' => $counts, 'rows' => $rows);
+	}
+
 	public function apply($user, $entries, $importRef)
 	{
 		$inv = $this->inv;

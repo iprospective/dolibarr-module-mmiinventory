@@ -91,7 +91,9 @@ Onglets d'un inventaire : *Fiche*, *Lignes*, *Comptage*, *Import CSV*, *Contrôl
 - Remplissage : `qte` (vide = non comptée), `ddm` corrigée si l'étiquette diffère. Un lot ou une DDM absents
   s'ajoutent **en bas**, colonne `ligne` vide : ils sont rattachés à la feuille à l'import.
 - **Réimport incrémental** : chaque import d'une feuille remplace les saisies du précédent import de la
-  même feuille (annulées, tracées), sans toucher aux autres feuilles ni aux saisies de l'écran. Une feuille
+  même feuille (annulées, tracées), sans toucher aux autres feuilles ni aux saisies de l'écran. Le passage à
+  blanc d'un réimport montre **ce qui change** par rapport à l'import précédent : lignes modifiées (avant →
+  après, DDM comprise), ajoutées, retirées (vidées : leur saisie sera annulée), nouveaux lots. Une feuille
   retéléchargée revient pré-remplie avec ce qu'elle a déjà apporté.
 - Refusés : feuille d'un autre inventaire, deux feuilles dans un fichier, ligne inconnue, référence changée
   sur une ligne existante (un lot changé sur une ligne existante est traité comme un lot ajouté, avec alerte).

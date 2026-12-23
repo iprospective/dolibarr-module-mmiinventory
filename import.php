@@ -257,6 +257,36 @@ if (is_array($entries)) {
 	}
 	print '</div>';
 
+	// Réimport d'une feuille : ce qui change par rapport à son import précédent (avant d'écraser).
+	if ($action === 'dryrun' && !empty($imp) && ($diff = $imp->diffWithPrevious($entries)) !== null) {
+		$c = $diff['counts'];
+		print load_fiche_titre($langs->trans('MMIInventorySheetDiffTitle', $imp->sheetCode), '', '');
+		print '<div class="opacitymedium marginbottomonly">'.$langs->trans('MMIInventorySheetDiffSummary', $c['modifie'], $c['ajoute'], $c['retire'], $c['nouveau'], $c['inchange']).'</div>';
+		$changes = array_filter($diff['rows'], function ($r) {
+			return $r['kind'] !== 'inchange';
+		});
+		if (count($changes)) {
+			$badge = array('retire' => 'status8', 'modifie' => 'status1', 'nouveau' => 'status4', 'ajoute' => 'status4');
+			$fmt = function ($q) {
+				return $q === null ? '<span class="opacitymedium">—</span>' : price2num($q, 'MS');
+			};
+			print '<div class="div-table-responsive"><table class="tagtable liste" id="mmiinv-sheet-diff">';
+			print '<tr class="liste_titre"><th>'.$langs->trans('Status').'</th><th>'.$langs->trans('Product').'</th><th>'.$langs->trans('Batch').'</th>';
+			print '<th class="right">'.$langs->trans('MMIInventorySheetDiffBefore').'</th><th class="right">'.$langs->trans('MMIInventorySheetDiffAfter').'</th><th>DDM</th></tr>';
+			foreach ($changes as $r) {
+				$ddm = ($r['old_ddm'] !== '' && $r['new_ddm'] !== '' && $r['old_ddm'] !== $r['new_ddm'])
+					? $inv->formatDdm($r['old_ddm']).' → <b>'.$inv->formatDdm($r['new_ddm']).'</b>' : $inv->formatDdm($r['new_ddm'] !== '' ? $r['new_ddm'] : $r['old_ddm']);
+				print '<tr class="oddeven"><td>'.dolGetBadge($langs->trans('MMIInventorySheetDiff_'.$r['kind']), '', $badge[$r['kind']]).'</td>';
+				print '<td>'.dol_escape_htmltag($r['ref']).'</td><td>'.dol_escape_htmltag($r['batch']).'</td>';
+				print '<td class="right">'.$fmt($r['old_qty']).'</td><td class="right"><b>'.$fmt($r['new_qty']).'</b></td><td class="nowraponall">'.$ddm.'</td></tr>';
+			}
+			print '</table></div>';
+		} else {
+			print '<div class="info">'.$langs->trans('MMIInventorySheetDiffNone').'</div>';
+		}
+		print '<br>';
+	}
+
 	if ($action === 'dryrun' && ($summary['applied'] + $summary['created']) > 0) {
 		print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'?id='.$inv->id.'">';
 		print '<input type="hidden" name="token" value="'.newToken().'">';
