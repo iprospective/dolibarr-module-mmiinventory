@@ -268,3 +268,6 @@ MMIInventorySheetDiff_ajoute = Ajoutée
 MMIInventorySheetDiff_retire = Retirée
 MMIInventorySheetDiff_nouveau = Nouveau lot
 MMIInventorySheetDiff_inchange = Inchangée
+
+MMIINVENTORY_NEWLOT_FORMAT = Numéro d'un lot créé à partir de sa DDM (ligne comptée sans lot)
+MMIINVENTORY_NEWLOT_FORMATTooltip = Format de date strftime : %d%m%y donne 100127 pour le 10/01/2027 (convention « le lot est la DDM »). Un numéro déjà pris par un lot d'une autre DDM reçoit un suffixe -2, -3…

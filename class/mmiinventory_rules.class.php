@@ -329,6 +329,7 @@ class MMIInventoryRules
 			'confirm' => array('confirmeautreproduit', 'confirmation', 'confirme', 'confirm'),
 			'sheet' => array('feuille', 'sheet', 'codefeuille', 'feuilledecomptage'),
 			'line' => array('ligne', 'idligne', 'line', 'lineid', 'identifiantligne'),
+			'expected' => array('stockattendu', 'stocktheorique', 'theorique', 'expected'),
 		);
 		$map = array();
 		foreach ((array) $headers as $idx => $h) {

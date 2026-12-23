@@ -27,6 +27,7 @@ $arrayofparameters = array(
 	'MMIINVENTORY_INCLUDE_ZERO_DEFAULT'=>array('type'=>'yesno', 'enabled'=>1, 'default'=>0),
 	// Comptage aveugle : le théorique n'est pas montré au compteur (écran de comptage, lot 2).
 	'MMIINVENTORY_BLIND_DEFAULT'=>array('type'=>'yesno', 'enabled'=>1, 'default'=>0),
+	'MMIINVENTORY_NEWLOT_FORMAT'=>array('type'=>'string', 'enabled'=>1, 'default'=>'%d%m%y'),
 
 	// ------------------------------------------------------------------------- Régularisation
 	'MMIINVENTORY_SEC_REGUL'=>array('type'=>'separator', 'enabled'=>1, 'tab'=>'regul'),

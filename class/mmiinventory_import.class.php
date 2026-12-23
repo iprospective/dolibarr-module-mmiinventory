@@ -254,6 +254,13 @@ class MMIInventoryImport
 				'batch_input' => $this->val($cols, 'batch'), 'qty' => null, 'ddm' => '', 'count_ts' => null,
 				'fk_product' => 0, 'batch' => null, 'lineid' => 0, 'create' => null);
 
+			// Ligne ajoutée en bas d'une feuille avec la quantité dans « stock_attendu » (colonne jamais lue) et
+			// « qte » vide : sans ce refus elle passait pour « non comptée », en silence (RM4112, 23/12/2026).
+			if ($this->sheetNum && $this->val($cols, 'qty') === '' && $this->val($cols, 'line') === '' && $this->val($cols, 'expected') !== '') {
+				$e['reason'] = 'Quantité dans la colonne stock_attendu : la mettre dans la colonne qte (stock_attendu n\'est jamais lu)';
+				$out[] = $e;
+				continue;
+			}
 			if ($this->sheetNum && $this->val($cols, 'qty') === '') {
 				$e['status'] = self::SKIPPED;
 				$e['reason'] = 'Non comptée (quantité vide)';
@@ -327,8 +334,13 @@ class MMIInventoryImport
 
 			$batch = MMIInventoryRules::normalizeBatch($e['batch_input']);
 			if (!empty($prod->tobatch)) {
+				if ($batch === '' && $e['ddm'] !== '') {
+					// Lot inconnu du compteur mais DDM relevée (RM4112, 23/12/2026) : le lot du produit qui porte
+					// cette DDM (d'abord dans l'inventaire), sinon un nouveau lot, annoncé au passage à blanc.
+					$batch = $this->batchFromDdm($e['fk_product'], $e['ddm'], $e['warnings']);
+				}
 				if ($batch === '') {
-					$e['reason'] = 'Produit géré par lots compté sans lot';
+					$e['reason'] = 'Produit géré par lots compté sans lot ni DDM';
 					$out[] = $e;
 					continue;
 				}
@@ -547,6 +559,62 @@ class MMIInventoryImport
 	 * @param  string $importRef Référence de l'import (nom du fichier)
 	 * @return int               Nombre de saisies enregistrées, <0 si erreur
 	 */
+	/**
+	 * Numéro de lot d'une ligne comptée sans lot mais avec sa DDM (RM4112, demande de Mathieu du 23/12/2026).
+	 *
+	 * 1. un lot du produit dans l'inventaire dont la DDM (fiche, ou comptée) est celle-là ;
+	 * 2. sinon un lot connu du produit (fiche lot) avec cette DDM ;
+	 * 3. sinon un NOUVEAU lot : numéro tiré de la DDM selon MMIINVENTORY_NEWLOT_FORMAT (strftime, défaut
+	 *    « %d%m%y », la convention où le numéro de lot est la DDM), suffixé -2, -3… s'il est déjà pris par un
+	 *    lot d'une autre DDM. Le passage à blanc l'annonce ; appliquer l'import vaut confirmation.
+	 * Plusieurs candidats : le premier (ordre des numéros), avec un avertissement qui les cite.
+	 *
+	 * @param  int    $fk_product Produit
+	 * @param  string $ddm        DDM AAAA-MM-JJ
+	 * @param  array  $warnings   Avertissements de la ligne (complétés)
+	 * @return string             Numéro de lot
+	 */
+	public function batchFromDdm($fk_product, $ddm, &$warnings)
+	{
+		$inv = $this->inv;
+		$fr = $inv->formatDdm($ddm);
+		$cands = array();
+		foreach ($inv->getLines(array('fk_product' => $fk_product)) as $l) {
+			$ld = !empty($l->ddm_resolved) ? $l->ddm_resolved : (!empty($l->ddm_counted) ? $l->ddm_counted : (string) $l->ddm_fiche);
+			if ((string) $l->batch !== '' && substr($ld, 0, 10) === $ddm) {
+				$cands[] = (string) $l->batch;
+			}
+		}
+		$from = 'dans l\'inventaire';
+		if (!count($cands)) {
+			$res = $this->db->query("SELECT batch FROM ".$this->db->prefix()."product_lot WHERE fk_product = ".((int) $fk_product)
+				." AND entity IN (".getEntity('productlot').") AND DATE(sellby) = '".$this->db->escape($ddm)."' ORDER BY batch");
+			while ($res && ($o = $this->db->fetch_object($res))) {
+				$cands[] = (string) $o->batch;
+			}
+			$from = 'connu (fiche lot)';
+		}
+		$cands = array_values(array_unique($cands));
+		sort($cands, SORT_STRING);
+		if (count($cands)) {
+			$warnings[] = 'Lot non saisi : lot « '.$cands[0].' » '.$from.' retenu pour la DDM '.$fr
+				.(count($cands) > 1 ? ' (autres lots avec cette DDM : '.implode(', ', array_slice($cands, 1)).')' : '');
+			return $cands[0];
+		}
+		$fmt = getDolGlobalString('MMIINVENTORY_NEWLOT_FORMAT', '%d%m%y');
+		$base = MMIInventoryRules::normalizeBatch(dol_print_date(dol_stringtotime($ddm.' 12:00:00', 0), $fmt));
+		$known = array();
+		foreach ($inv->productLots($fk_product) as $b) {
+			$known[MMIInventoryRules::batchKey($b)] = 1;
+		}
+		$num = $base;
+		for ($i = 2; isset($known[MMIInventoryRules::batchKey($num)]); $i++) {
+			$num = $base.'-'.$i;
+		}
+		$warnings[] = 'Aucun lot avec la DDM '.$fr.' : NOUVEAU lot « '.$num.' » créé à l\'application (vérifier avant d\'appliquer)';
+		return $num;
+	}
+
 	/**
 	 * Réimport d'une feuille : différences avec ce que son import précédent a apporté (RM4112, demande de
 	 * Mathieu du 23/12/2026 — « là ça écrase, j'aimerais voir les modifs de ligne »), pour le passage à blanc.

@@ -262,6 +262,27 @@ check('… anciennes saisies de F01 annulées mais tracées (3), nouvelles activ
 $sheet = $sh->fetch($n1);
 check('… feuille notée importée deux fois', (int) $sheet->nb_import == 2 && !empty($sheet->date_last_import));
 
+// ── Ligne ajoutée sans lot mais avec sa DDM ; quantité mal placée (RM4112, 23/12) ──
+$conf->global->MMIINVENTORY_NEWLOT_FORMAT = '%d%m%y';
+$add = function ($row) use ($inv, $head, $s1) {
+	$r = import($inv, writeCsv($head, array(array_merge(array('feuille' => $s1->code, 'ligne' => ''), $row))), false);
+	return $r['entries'][0];
+};
+$e = $add(array('ref' => $refA, 'lot' => '', 'ddm' => '31/03/2027', 'qte' => '1'));
+check('sans lot, DDM d\'un lot de l\'inventaire : ce lot est retenu (S1), avec un avertissement', $e['status'] === MMIInventoryImport::APPLIED && $e['batch'] === 'S1'
+	&& strpos(implode(' ', $e['warnings']), 'retenu') !== false, $e['status'].' '.$e['batch'].' '.$e['reason']);
+$e = $add(array('ref' => $refA, 'lot' => '', 'ddm' => '10/01/2031', 'qte' => '2'));
+check('sans lot, DDM inconnue : nouveau lot 100131 annoncé (créé à l\'application)', $e['status'] === MMIInventoryImport::CREATED && $e['batch'] === '100131'
+	&& strpos(implode(' ', $e['warnings']), 'NOUVEAU lot') !== false, $e['status'].' '.$e['batch'].' '.$e['reason']);
+$e = $add(array('ref' => $refA, 'lot' => '', 'ddm' => '', 'qte' => '2'));
+check('sans lot ni DDM : refusé', $e['status'] === MMIInventoryImport::REJECTED && strpos($e['reason'], 'ni DDM') !== false, $e['reason']);
+$e = $add(array('ref' => $refA, 'lot' => '', 'ddm' => '31/03/2027', 'stock_attendu' => '5', 'qte' => ''));
+check('ligne ajoutée avec la quantité dans stock_attendu : refusée, motif explicite', $e['status'] === MMIInventoryImport::REJECTED && strpos($e['reason'], 'stock_attendu') !== false, $e['status'].' '.$e['reason']);
+// Numéro déjà pris par un lot d'une autre DDM : suffixe
+mvt($PA, $whid, 1, '100132', '2027-06-30');
+$e = $add(array('ref' => $refA, 'lot' => '', 'ddm' => '10/01/2032', 'qte' => '1'));
+check('numéro tiré de la DDM déjà pris par un autre lot : suffixe -2', $e['status'] === MMIInventoryImport::CREATED && $e['batch'] === '100132-2', $e['batch']);
+
 // ── Garde-fous ───────────────────────────────────────────────────────────────
 $r = import($inv, writeCsv($head, array(array('feuille' => 'INVAUTRE-F01', 'ligne' => '', 'ref' => $refA, 'lot' => 'S1', 'ddm' => '', 'qte' => '1'))), false);
 check('feuille d\'un autre inventaire : fichier refusé', $r['sum']['rejected'] == 1 && strpos($r['entries'][0]['reason'], 'inconnue') !== false);
