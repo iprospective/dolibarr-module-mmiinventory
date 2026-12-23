@@ -2,6 +2,13 @@
 
 Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
 
+## Non publié — branche `4112-reimport-diff` (2026-12-23)
+- **Réimport d'une feuille : les différences avant d'écraser** (demande de Mathieu en test sur la prod). Au
+  passage à blanc, un tableau compare l'import précédent de la feuille et le fichier : lignes modifiées
+  (quantité avant → après, DDM changée), ajoutées, retirées (vidées ou supprimées : leur saisie sera
+  annulée), nouveaux lots, avec le compte de chaque type et des inchangées
+  (`MMIInventoryImport::diffWithPrevious`). Test dans `sheets_test.php`.
+
 ## Non publié — branche `4112-totaux-lots-en-stock` (2026-12-22) — constats de la simulation sur deux zones
 - **Totaux justes pour un inventaire partiel** : les lignes non comptées laissées telles quelles (mode
   « ignorer ») sortent de « avant » comme de « après » et sont affichées à part (rapport de fin, PDF). Avant,
