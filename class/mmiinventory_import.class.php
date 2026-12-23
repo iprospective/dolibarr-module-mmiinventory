@@ -566,7 +566,8 @@ class MMIInventoryImport
 	 * 2. sinon un lot connu du produit (fiche lot) avec cette DDM ;
 	 * 3. sinon un NOUVEAU lot : numéro tiré de la DDM selon MMIINVENTORY_NEWLOT_FORMAT (strftime, défaut
 	 *    « %d%m%y », la convention où le numéro de lot est la DDM), suffixé -2, -3… s'il est déjà pris par un
-	 *    lot d'une autre DDM. Le passage à blanc l'annonce ; appliquer l'import vaut confirmation.
+	 *    lot d'une autre DDM. Le passage à blanc l'annonce ; appliquer l'import ajoute la ligne d'inventaire, la
+ *    fiche lot n'est créée qu'à la régularisation (comme tout lot inconnu).
 	 * Plusieurs candidats : le premier (ordre des numéros), avec un avertissement qui les cite.
 	 *
 	 * @param  int    $fk_product Produit
@@ -613,7 +614,7 @@ class MMIInventoryImport
 		for ($i = 2; isset($known[MMIInventoryRules::batchKey($num)]); $i++) {
 			$num = $base.'-'.$i;
 		}
-		$warnings[] = 'Aucun lot avec la DDM '.$fr.' : NOUVEAU lot « '.$num.' » créé à l\'application (vérifier avant d\'appliquer)';
+		$warnings[] = 'Aucun lot avec la DDM '.$fr.' : NOUVEAU lot « '.$num.' » — ligne ajoutée à l\'inventaire à l\'application, fiche lot créée seulement à la régularisation (vérifier avant d\'appliquer)';
 		return $num;
 	}
 

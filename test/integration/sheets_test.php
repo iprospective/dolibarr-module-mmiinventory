@@ -272,7 +272,7 @@ $e = $add(array('ref' => $refA, 'lot' => '', 'ddm' => '31/03/2027', 'qte' => '1'
 check('sans lot, DDM d\'un lot de l\'inventaire : ce lot est retenu (S1), avec un avertissement', $e['status'] === MMIInventoryImport::APPLIED && $e['batch'] === 'S1'
 	&& strpos(implode(' ', $e['warnings']), 'retenu') !== false, $e['status'].' '.$e['batch'].' '.$e['reason']);
 $e = $add(array('ref' => $refA, 'lot' => '', 'ddm' => '10/01/2031', 'qte' => '2'));
-check('sans lot, DDM inconnue : nouveau lot 100131 annoncé (créé à l\'application)', $e['status'] === MMIInventoryImport::CREATED && $e['batch'] === '100131'
+check('sans lot, DDM inconnue : nouveau lot 100131 annoncé (fiche lot créée à la régularisation)', $e['status'] === MMIInventoryImport::CREATED && $e['batch'] === '100131'
 	&& strpos(implode(' ', $e['warnings']), 'NOUVEAU lot') !== false, $e['status'].' '.$e['batch'].' '.$e['reason']);
 $e = $add(array('ref' => $refA, 'lot' => '', 'ddm' => '', 'qte' => '2'));
 check('sans lot ni DDM : refusé', $e['status'] === MMIInventoryImport::REJECTED && strpos($e['reason'], 'ni DDM') !== false, $e['reason']);
