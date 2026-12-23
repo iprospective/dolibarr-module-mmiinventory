@@ -200,6 +200,8 @@ list($h2, $rows2) = readCsv($sh->exportCsv($s2));
 foreach ($rows2 as $k => $rr) {
 	$rows2[$k]['qte'] = '5';
 }
+$dry2 = import($inv, writeCsv($h2, $rows2), false);
+check('premier import d\'une feuille (F02) : pas de différences à montrer', $dry2['imp']->diffWithPrevious($dry2['entries']) === null);
 $r = import($inv, writeCsv($h2, $rows2));
 check('import F02 : B1 compté 5, F01 intact', $r['imp']->sheetNum == 2 && (float) $inv->getLine($line['B1'])->qty_counted == 5 && (float) $inv->getLine($line['S1'])->qty_counted == 6);
 
@@ -221,6 +223,34 @@ foreach ($again as $k => $rr) {
 }
 $dry = import($inv, writeCsv($head, $again), false);
 check('passage à blanc de la réimportation : 3 saisies précédentes annoncées comme remplacées', $dry['imp']->replaced == 3, (string) $dry['imp']->replaced);
+// Différences avec l'import précédent (RM4112, 23/12) : S1 6→7 modifiée, S2 ajoutée, Z0 et NEW1 inchangées.
+$d = $dry['imp']->diffWithPrevious($dry['entries']);
+$kinds = array();
+foreach ($d['rows'] as $dr) {
+	$kinds[$dr['batch']] = $dr['kind'];
+}
+check('différences : S1 modifiée (6 → 7), S2 ajoutée, Z0 et NEW1 inchangées', $kinds['S1'] === 'modifie' && $kinds['S2'] === 'ajoute' && $kinds['Z0'] === 'inchange' && $kinds['NEW1'] === 'inchange',
+	json_encode($kinds));
+$s1row = array_values(array_filter($d['rows'], function ($dr) {
+	return $dr['batch'] === 'S1';
+}))[0];
+check('… S1 : avant 6, après 7', $s1row['old_qty'] == 6 && $s1row['new_qty'] == 7);
+// Variante : Z0 vidé (retirée), un nouveau lot NEW3 en bas.
+$variant = $again;
+foreach ($variant as $k => $rr) {
+	if ($rr['lot'] === 'Z0') {
+		$variant[$k]['qte'] = '';
+	}
+}
+$variant[] = array('feuille' => $s1->code, 'ligne' => '', 'ref' => $refA, 'lot' => 'NEW3', 'ddm' => '30/09/2027', 'qte' => '2');
+$dv = import($inv, writeCsv($head, $variant), false);
+$d = $dv['imp']->diffWithPrevious($dv['entries']);
+$kinds = array();
+foreach ($d['rows'] as $dr) {
+	$kinds[$dr['batch']] = $dr['kind'];
+}
+check('différences : ligne vidée → retirée (Z0), lot inconnu ajouté en bas → nouveau (NEW3)', $kinds['Z0'] === 'retire' && $kinds['NEW3'] === 'nouveau', json_encode($kinds));
+check('… compteurs par type', $d['counts']['retire'] == 1 && $d['counts']['nouveau'] == 1 && $d['counts']['modifie'] == 1 && $d['counts']['ajoute'] == 1, json_encode($d['counts']));
 $r = import($inv, writeCsv($head, $again));
 $l = $inv->getLine($line['S1']);
 check('réimport F01 : S1 = 7 de la feuille + 1 de l\'écran = 8 (pas 14 : aucun double compte)', $r['error'] === '' && (float) $l->qty_counted == 8, $l->qty_counted);

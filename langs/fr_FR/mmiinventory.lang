@@ -256,3 +256,15 @@ MMIInventoryLinesShowAll = les afficher
 MMIInventoryCountOtherLots = Afficher les %s autres lots connus (sans stock attendu)
 MMIInventoryTotalIgnored = Non comptés, laissés tels quels (%s ligne(s), hors calcul)
 MMIInventoryTotalBetween = Mouvements pendant l'inventaire (ventes…), hors écarts
+
+# RM4112 (23/12/2026) : réimport d'une feuille, différences avec l'import précédent
+MMIInventorySheetDiffTitle = Changements par rapport à l'import précédent de %s
+MMIInventorySheetDiffSummary = %s ligne(s) modifiée(s), %s ajoutée(s), %s retirée(s) (leur saisie sera annulée), %s nouveau(x) lot(s), %s inchangée(s).
+MMIInventorySheetDiffBefore = Avant
+MMIInventorySheetDiffAfter = Après
+MMIInventorySheetDiffNone = Aucun changement : ce fichier apporte exactement les mêmes saisies que l'import précédent.
+MMIInventorySheetDiff_modifie = Modifiée
+MMIInventorySheetDiff_ajoute = Ajoutée
+MMIInventorySheetDiff_retire = Retirée
+MMIInventorySheetDiff_nouveau = Nouveau lot
+MMIInventorySheetDiff_inchange = Inchangée
