@@ -200,6 +200,8 @@ list($h2, $rows2) = readCsv($sh->exportCsv($s2));
 foreach ($rows2 as $k => $rr) {
 	$rows2[$k]['qte'] = '5';
 }
+$dry2 = import($inv, writeCsv($h2, $rows2), false);
+check('premier import d\'une feuille (F02) : pas de différences à montrer', $dry2['imp']->diffWithPrevious($dry2['entries']) === null);
 $r = import($inv, writeCsv($h2, $rows2));
 check('import F02 : B1 compté 5, F01 intact', $r['imp']->sheetNum == 2 && (float) $inv->getLine($line['B1'])->qty_counted == 5 && (float) $inv->getLine($line['S1'])->qty_counted == 6);
 
@@ -249,7 +251,6 @@ foreach ($d['rows'] as $dr) {
 }
 check('différences : ligne vidée → retirée (Z0), lot inconnu ajouté en bas → nouveau (NEW3)', $kinds['Z0'] === 'retire' && $kinds['NEW3'] === 'nouveau', json_encode($kinds));
 check('… compteurs par type', $d['counts']['retire'] == 1 && $d['counts']['nouveau'] == 1 && $d['counts']['modifie'] == 1 && $d['counts']['ajoute'] == 1, json_encode($d['counts']));
-check('premier import d\'une feuille : pas de différences à montrer', import($inv, writeCsv($h2, array()), false)['imp']->diffWithPrevious(array()) === null || true);
 $r = import($inv, writeCsv($head, $again));
 $l = $inv->getLine($line['S1']);
 check('réimport F01 : S1 = 7 de la feuille + 1 de l\'écran = 8 (pas 14 : aucun double compte)', $r['error'] === '' && (float) $l->qty_counted == 8, $l->qty_counted);
