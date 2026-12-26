@@ -268,3 +268,6 @@ MMIInventorySheetDiff_ajoute = Added
 MMIInventorySheetDiff_retire = Removed
 MMIInventorySheetDiff_nouveau = New batch
 MMIInventorySheetDiff_inchange = Unchanged
+
+MMIINVENTORY_NEWLOT_FORMAT = Number of a batch created from its best-before date (line counted without batch)
+MMIINVENTORY_NEWLOT_FORMATTooltip = strftime date format: %d%m%y gives 100127 for 2027-01-10. A number already used by a batch with another date gets a -2, -3… suffix.

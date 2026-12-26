@@ -105,6 +105,13 @@ ni casse, séparateur `;`, `,` ou tabulation, UTF-8 ou Windows-1252). La référ
 Entrepôt, date du comptage et confirmation sont facultatifs. Plusieurs lignes du même lot s'additionnent.
 Passage à blanc obligatoire, compte rendu appliquées / créées / rejetées avec motif, puis application.
 
+**Ligne sans numéro de lot mais avec sa DDM** (feuille ou import) : le lot du produit qui porte cette DDM est
+retenu (d'abord parmi les lignes de l'inventaire, puis les fiches lot ; le premier s'il y en a plusieurs, avec
+un avertissement) ; sinon un **nouveau lot** est annoncé au passage à blanc, numéroté d'après la DDM
+(`MMIINVENTORY_NEWLOT_FORMAT`, défaut `%d%m%y` : 100127 pour le 10/01/2027 ; suffixe -2… si le numéro est pris).
+Comme tout lot inconnu, sa fiche n'est créée qu'à la régularisation. Une ligne ajoutée avec la quantité dans
+`stock_attendu` (colonne jamais lue) et `qte` vide est refusée avec ce motif, au lieu de passer pour non comptée.
+
 Règles communes à l'écran, aux feuilles et à l'import : lot connu absent de la liste ajouté sur le bon
 produit, sans doublon de fiche lot ; lot inconnu avec DDM obligatoire (JJ/MM/AAAA, ou MM/AAAA = dernier
 jour du mois, D065) ; DDM différente de la fiche = conflit à trancher ; produit à lots sans lot refusé.
