@@ -2,6 +2,14 @@
 
 Module Dolibarr d'iProspective. Branche d'intégration `19.0`.
 
+## Non publié — branche `4112-lot-par-ddm` (2026-12-23)
+- **Ligne sans lot mais avec DDM** (feuilles et import, demande de Mathieu en test sur la prod) : lot de même
+  DDM retenu (inventaire, puis fiches lot ; le premier, avec avertissement s'il y en a plusieurs), sinon nouveau
+  lot annoncé au passage à blanc, numéro tiré de la DDM (`MMIINVENTORY_NEWLOT_FORMAT`, défaut `%d%m%y`,
+  suffixe si pris) ; fiche lot créée à la régularisation (`MMIInventoryImport::batchFromDdm`).
+- **Quantité mise dans `stock_attendu`** sur une ligne ajoutée : refusée avec un motif explicite (elle passait
+  pour « non comptée »).
+
 ## Non publié — branche `4112-reimport-diff` (2026-12-23)
 - **Réimport d'une feuille : les différences avant d'écraser** (demande de Mathieu en test sur la prod). Au
   passage à blanc, un tableau compare l'import précédent de la feuille et le fichier : lignes modifiées
